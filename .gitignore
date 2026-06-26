@@ -1,0 +1,51 @@
+# Dependency directories
+node_modules/
+jspm_packages/
+.pnp
+.pnp.js
+.yarn/install-state.gz
+
+# Next.js build output
+.next/
+out/
+
+# Production build
+build/
+dist/
+
+# Env files (keep database secrets safe!)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env.production
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+prisma_err.txt
+prisma_stderr.txt
+
+# OS/System files
+.DS_Store
+Thumbs.db
+
+# IDEs and editors
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.cursor/
+
+# TypeScript build info
+*.tsbuildinfo
+next-env.d.ts
+
+# Prisma generated
+/src/generated/prisma
