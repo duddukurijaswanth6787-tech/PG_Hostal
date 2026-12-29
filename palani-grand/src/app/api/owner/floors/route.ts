@@ -35,8 +35,9 @@ export async function POST(req: Request) {
 
         const floor = await FloorService.createFloor(parseInt(String(number)), name);
         return ApiResponse.success(floor, "Floor created successfully", undefined, 201);
-    } catch (error: any) {
-        logger.error("Create Floor API Error:", { error: error.message });
-        return ApiResponse.error(error.message || "Failed to create floor", 400);
+    } catch (error: unknown) {
+        const err = error as { message?: string };
+        logger.error("Create Floor API Error:", { error: err?.message });
+        return ApiResponse.error(err?.message || "Failed to create floor", 400);
     }
 }

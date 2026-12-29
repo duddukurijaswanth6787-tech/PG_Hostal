@@ -1,5 +1,6 @@
 import { ApiResponse } from "@/lib/api-response";
 import prisma from "@/lib/prisma";
+import { Prisma, RoomType } from "@prisma/client";
 
 export async function GET(req: Request) {
     try {
@@ -7,10 +8,10 @@ export async function GET(req: Request) {
         const type = searchParams.get("type"); // AC, NON_AC, or null
         const sharing = searchParams.get("sharing"); // 2, 3, 4 etc.
 
-        const whereClause: any = {};
+        const whereClause: Prisma.RoomWhereInput = {};
 
         if (type && type !== "ALL") {
-            whereClause.type = type;
+            whereClause.type = type as RoomType;
         }
 
         if (sharing && sharing !== "ALL") {

@@ -2,7 +2,7 @@ import { ApiResponse } from "@/lib/api-response";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { BookingService } from "@/services/BookingService";
-import { BookingVacateSchema } from "@/lib/validations";
+import { BookingVacateSchema } from "@/lib/validation";
 
 export async function POST(req: Request) {
     try {
@@ -25,8 +25,9 @@ export async function POST(req: Request) {
 
         return ApiResponse.success(null, "Resident vacated successfully");
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error("Vacate Resident Error:", error);
-        return ApiResponse.internalError(error.message);
+        const err = error as { message?: string };
+        return ApiResponse.internalError(err?.message);
     }
 }

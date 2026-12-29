@@ -109,7 +109,7 @@ export class UserRepository {
         });
     }
 
-    static async upsertProfile(userId: string, data: any) {
+    static async upsertProfile(userId: string, data: Record<string, unknown>) {
         // Mongo standalone-safe upsert to avoid Prisma transaction requirement (P2031)
         const db = await getStandaloneDb();
         const userObjectId = toObjectId(userId);

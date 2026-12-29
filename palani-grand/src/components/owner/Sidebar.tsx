@@ -11,8 +11,7 @@ import {
     CreditCard,
     BarChart3,
     Settings,
-    LogOut,
-    ChevronRight
+    LogOut
 } from "lucide-react";
 
 const MENU_ITEMS = [

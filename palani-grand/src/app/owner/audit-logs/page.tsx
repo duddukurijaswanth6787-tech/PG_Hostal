@@ -2,18 +2,29 @@
 
 import { useEffect, useState } from "react";
 import {
-    History, Search, Filter,
-    Calendar, Loader2, User,
+    History,
+    Loader2, User,
     CreditCard, Bed, ClipboardList,
-    Bell, Info, CheckCircle2,
-    AlertCircle, Clock
+    Bell, Info, Clock
 } from "lucide-react";
 import axios from "axios";
 import { format } from "date-fns";
 import { toast } from "react-hot-toast";
 
+interface AuditLogItem {
+    id: string;
+    createdAt: string;
+    action: string;
+    entityType: string;
+    details?: string | null;
+    user?: {
+        name?: string | null;
+        email?: string | null;
+    } | null;
+}
+
 export default function OwnerAuditLogsPage() {
-    const [logs, setLogs] = useState<any[]>([]);
+    const [logs, setLogs] = useState<AuditLogItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [filter, setFilter] = useState("ALL");
 

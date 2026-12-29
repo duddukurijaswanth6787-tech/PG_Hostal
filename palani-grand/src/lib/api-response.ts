@@ -1,20 +1,20 @@
 import { NextResponse } from "next/server";
 
 export class ApiResponse {
-    static success(data: any, message: string = "Operation successful", metadata?: any, status: number = 200) {
+    static success(data: unknown, message: string = "Operation successful", metadata?: unknown, status: number = 200) {
         return NextResponse.json({
             success: true,
             message,
             data,
-            ...(metadata && { metadata })
+            ...(metadata ? { metadata } : {})
         }, { status });
     }
 
-    static error(message: string, status: number = 400, errors?: any) {
+    static error(message: string, status: number = 400, errors?: unknown) {
         return NextResponse.json({
             success: false,
             message,
-            ...(errors && { errors })
+            ...(errors ? { errors } : {})
         }, { status });
     }
 

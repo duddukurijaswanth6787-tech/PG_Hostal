@@ -4,9 +4,9 @@ import { authOptions } from "@/lib/auth";
 import { NoticeService } from "@/services/NoticeService";
 import { ApiResponse } from "@/lib/api-response";
 import logger from "@/lib/logger";
-import { NoticeCreateSchema } from "@/lib/validations";
+import { NoticeCreateSchema } from "@/lib/validation";
 
-export async function GET(req: Request) {
+export async function GET() {
     try {
         const session = await getServerSession(authOptions);
 
@@ -22,8 +22,6 @@ export async function GET(req: Request) {
         return ApiResponse.internalError();
     }
 }
-
-import { sanitizeString } from "@/lib/validation";
 
 export async function POST(req: Request) {
     try {

@@ -1,7 +1,7 @@
 import { RoomRepository } from "@/repositories/RoomRepository";
 import logger from "@/lib/logger";
-import prisma from "@/lib/prisma";
 import { RoomType } from "@prisma/client";
+import { AuditService } from "@/services/AuditService";
 
 export class RoomService {
     static async getPaginatedRooms(page: number, limit: number) {
@@ -39,7 +39,7 @@ export class RoomService {
             // This also avoids edge cases where the Mongo unique index hasn't been created yet.
             const existingRoom = await db.collection("Room").findOne({ number: normalizedRoomNumber });
             if (existingRoom) {
-                const err: any = new Error("Room number already exists");
+                const err = new Error("Room number already exists") as Error & { code?: string };
                 // Match Prisma's unique-constraint error code used by the API route.
                 err.code = "P2002";
                 throw err;
@@ -134,8 +134,8 @@ export class RoomService {
                     // Remove beds
                     const bedsToRemoveCount = currentSharing - sharing;
                     const vacantBeds = currentBeds
-                        .filter((bed: any) => !bed.isOccupied)
-                        .sort((a: any, b: any) => String(b.number).localeCompare(String(a.number)));
+                        .filter((bed) => !bed.isOccupied)
+                        .sort((a, b) => String(b.number).localeCompare(String(a.number)));
 
                     if (vacantBeds.length < bedsToRemoveCount) {
                         const occupiedCount = currentBeds.length - vacantBeds.length;
@@ -143,7 +143,7 @@ export class RoomService {
                     }
 
                     const bedsToDelete = vacantBeds.slice(0, bedsToRemoveCount);
-                    const bedIdsToDelete = bedsToDelete.map((b: any) => b._id);
+                    const bedIdsToDelete = bedsToDelete.map((b) => b._id);
                     if (bedIdsToDelete.length > 0) {
                         await db.collection("Bed").deleteMany({ _id: { $in: bedIdsToDelete } });
                     }
@@ -201,7 +201,6 @@ export class RoomService {
                     data: { sharing: { decrement: 1 } }
                 });
 
-                const { AuditService } = require("./AuditService");
                 await AuditService.logAction({
                     action: "BED_DELETED",
                     details: `Bed ${bedId} deleted from room ${bed.room.number}`,

@@ -24,12 +24,13 @@ export async function DELETE(
         await RoomService.deleteBed(bedId, session.user.id);
 
         return ApiResponse.success(null, "Bed deleted successfully");
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error("Delete Bed Error:", { error });
-        if (error.message === "BED_OCCUPIED") {
+        const err = error as { message?: string };
+        if (err?.message === "BED_OCCUPIED") {
             return ApiResponse.error("Cannot delete an occupied bed.", 400);
         }
-        if (error.message === "BED_NOT_FOUND") {
+        if (err?.message === "BED_NOT_FOUND") {
             return ApiResponse.error("Bed not found", 404);
         }
         return ApiResponse.internalError();

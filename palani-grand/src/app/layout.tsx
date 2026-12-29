@@ -7,7 +7,7 @@ import { Toaster } from "react-hot-toast";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Hostal Name Co-Living PG",
+  title: "Palani Grand Co-Living PG",
   description: "Complete Hostel / Co-Living PG Management System",
 };
 

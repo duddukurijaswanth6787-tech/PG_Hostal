@@ -1,28 +1,28 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Filter, Search, CheckCircle2, XCircle, Eye, Loader2, ClipboardX, Shuffle } from "lucide-react";
+import { Search, CheckCircle2, XCircle, Eye, Loader2, ClipboardX, Shuffle } from "lucide-react";
 import { format } from "date-fns";
-import { BookingModals } from "@/components/owner/bookings/BookingModals";
+import { BookingModals, BookingRecord, FloorItem } from "@/components/owner/bookings/BookingModals";
 import axios from "axios";
 import { toast } from "react-hot-toast";
 
 interface BookingsViewProps {
-    initialBookings: any[];
-    infrastructure: any[];
+    initialBookings: BookingRecord[];
+    infrastructure: FloorItem[];
 }
 
 export default function BookingsView({ initialBookings, infrastructure }: BookingsViewProps) {
-    const [bookings, setBookings] = useState(initialBookings);
+    const [bookings, setBookings] = useState<BookingRecord[]>(initialBookings);
     const [loading, setLoading] = useState(false);
     const [filterStatus, setFilterStatus] = useState("PENDING");
     const [searchTerm, setSearchTerm] = useState("");
 
-    const [detailsBooking, setDetailsBooking] = useState<any>(null);
+    const [detailsBooking, setDetailsBooking] = useState<BookingRecord | null>(null);
     const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
-    const [selectedBooking, setSelectedBooking] = useState<any>(null);
+    const [selectedBooking, setSelectedBooking] = useState<BookingRecord | null>(null);
     const [isSwapModalOpen, setIsSwapModalOpen] = useState(false);
-    const [swapBooking, setSwapBooking] = useState<any>(null);
+    const [swapBooking, setSwapBooking] = useState<BookingRecord | null>(null);
 
     const fetchBookings = async (status: string) => {
         try {
@@ -41,16 +41,16 @@ export default function BookingsView({ initialBookings, infrastructure }: Bookin
         fetchBookings(filterStatus);
     }, [filterStatus]);
 
-    const filteredBookings = bookings.filter((b: any) =>
+    const filteredBookings = bookings.filter((b) =>
         (b.user?.profile?.fullName || b.user?.name || "").toLowerCase().includes(searchTerm.toLowerCase())
     );
 
-    const handleApprove = (booking: any) => {
+    const handleApprove = (booking: BookingRecord) => {
         setSelectedBooking(booking);
         setIsAssignModalOpen(true);
     };
 
-    const handleSwap = (booking: any) => {
+    const handleSwap = (booking: BookingRecord) => {
         setSwapBooking(booking);
         setIsSwapModalOpen(true);
     };
@@ -108,7 +108,7 @@ export default function BookingsView({ initialBookings, infrastructure }: Bookin
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-50 text-sm">
-                            {filteredBookings.map((booking: any) => (
+                            {filteredBookings.map((booking) => (
                                 <tr key={booking.id} className="hover:bg-gray-50/50 transition-colors group">
                                     <td className="px-8 py-5">
                                         <div className="flex items-center gap-4">

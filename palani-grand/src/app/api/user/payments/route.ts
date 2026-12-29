@@ -15,7 +15,7 @@ export async function GET() {
         const data = await PaymentService.getUserPaymentsDetail(session.user.id);
 
         return ApiResponse.success(data);
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error("User Payments API Error", { error });
         return ApiResponse.internalError();
     }

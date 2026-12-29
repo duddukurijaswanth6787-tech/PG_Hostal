@@ -1,28 +1,79 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronUp, Plus, Edit2, Trash2, Bed, IndianRupee, X, AlertTriangle, LogOut, Users, CheckCircle2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus, Edit2, Trash2, Bed, IndianRupee, X, Users, CheckCircle2 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import axios from "axios";
 import { RoomModals } from "./RoomModals";
 
+export interface OccupantUser {
+    id: string;
+    name?: string | null;
+    email?: string | null;
+    profile?: {
+        fullName?: string | null;
+        mobileNumber?: string | null;
+        occupation?: string | null;
+        collegeOrCompany?: string | null;
+        permanentAddress?: string | null;
+        idType?: string | null;
+        idNumber?: string | null;
+    } | null;
+}
+
+export interface InfrastructureBed {
+    id: string;
+    number: string;
+    isOccupied: boolean;
+    bookings?: Array<{
+        id: string;
+        rentAmount?: number | null;
+        bedId?: string | null;
+        user: OccupantUser;
+    }>;
+}
+
+export interface InfrastructureRoom {
+    id: string;
+    number: string;
+    type: string;
+    sharing: number;
+    pricePerBed: number;
+    beds: InfrastructureBed[];
+}
+
+export interface InfrastructureFloor {
+    id: string;
+    number: number;
+    name: string;
+    rooms: InfrastructureRoom[];
+}
+
+interface OccupantDetails {
+    bedId: string;
+    bedNumber: string;
+    user: OccupantUser;
+    bookingId: string;
+    amount: number;
+}
+
 interface InfrastructureViewProps {
-    initialData: any[];
+    initialData: InfrastructureFloor[];
 }
 
 export function InfrastructureView({ initialData }: InfrastructureViewProps) {
-    const [roomsData, setRoomsData] = useState<any[]>(initialData);
+    const [roomsData, setRoomsData] = useState<InfrastructureFloor[]>(initialData);
     const [expandedFloor, setExpandedFloor] = useState<string | null>(initialData.length > 0 ? initialData[0].id : null);
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [isAddFloorModalOpen, setIsAddFloorModalOpen] = useState(false);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-    const [editingRoom, setEditingRoom] = useState<any>(null);
-    const [occupantDetails, setOccupantDetails] = useState<any>(null);
+    const [editingRoom, setEditingRoom] = useState<InfrastructureRoom | null>(null);
+    const [occupantDetails, setOccupantDetails] = useState<OccupantDetails | null>(null);
     const [isEditingOccupant, setIsEditingOccupant] = useState(false);
     const [isSwappingOccupant, setIsSwappingOccupant] = useState(false);
-    const [swapSelectedFloor, setSwapSelectedFloor] = useState<any>(null);
-    const [swapSelectedRoom, setSwapSelectedRoom] = useState<any>(null);
-    const [swapSelectedBed, setSwapSelectedBed] = useState<any>(null);
+    const [swapSelectedFloor, setSwapSelectedFloor] = useState<InfrastructureFloor | null>(null);
+    const [swapSelectedRoom, setSwapSelectedRoom] = useState<InfrastructureRoom | null>(null);
+    const [swapSelectedBed, setSwapSelectedBed] = useState<InfrastructureBed | null>(null);
     const [modifyForm, setModifyForm] = useState({
         newBedId: "",
         newAmount: 0
@@ -35,12 +86,13 @@ export function InfrastructureView({ initialData }: InfrastructureViewProps) {
         try {
             const response = await axios.get("/api/owner/infrastructure");
             setRoomsData(response.data.data || response.data);
-        } catch (error) {
+        } catch {
             toast.error("Failed to refresh data");
         }
     };
 
     const handleUpdateResident = async () => {
+        if (!occupantDetails) return;
         try {
             await axios.put("/api/owner/bookings/modify", {
                 bookingId: occupantDetails.bookingId,
@@ -52,12 +104,14 @@ export function InfrastructureView({ initialData }: InfrastructureViewProps) {
             setOccupantDetails(null);
             setIsEditingOccupant(false);
             refreshData();
-        } catch (error: any) {
-            toast.error(error.response?.data?.error || "Failed to update");
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string } } };
+            toast.error(err.response?.data?.error || "Failed to update");
         }
     };
 
     const handleSwapResident = async () => {
+        if (!occupantDetails) return;
         if (!swapForm.targetBedId) {
             toast.error("Please select a target occupied bed");
             return;
@@ -71,8 +125,9 @@ export function InfrastructureView({ initialData }: InfrastructureViewProps) {
             setOccupantDetails(null);
             setIsSwappingOccupant(false);
             refreshData();
-        } catch (error: any) {
-            toast.error(error.response?.data?.error || error.response?.data?.message || "Failed to swap residents");
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string; message?: string } } };
+            toast.error(err.response?.data?.error || err.response?.data?.message || "Failed to swap residents");
         }
     };
 
@@ -82,7 +137,7 @@ export function InfrastructureView({ initialData }: InfrastructureViewProps) {
             await axios.delete(`/api/owner/rooms/${roomId}`);
             toast.success("Room deleted");
             refreshData();
-        } catch (error) {
+        } catch {
             toast.error("Failed to delete room");
         }
     };
@@ -93,7 +148,7 @@ export function InfrastructureView({ initialData }: InfrastructureViewProps) {
             await axios.delete(`/api/owner/beds/${bedId}`);
             toast.success("Bed deleted");
             refreshData();
-        } catch (error) {
+        } catch {
             toast.error("Failed to delete bed");
         }
     };
@@ -127,7 +182,7 @@ export function InfrastructureView({ initialData }: InfrastructureViewProps) {
                             </div>
                             <div className="text-left">
                                 <h3 className="font-bold text-gray-900">{floor.name}</h3>
-                                <p className="text-xs text-gray-500 font-medium uppercase tracking-wider">{floor.rooms.length} Rooms • {floor.rooms.reduce((acc: any, r: any) => acc + r.beds.length, 0)} Beds</p>
+                                <p className="text-xs text-gray-500 font-medium uppercase tracking-wider">{floor.rooms.length} Rooms • {floor.rooms.reduce((acc: number, r) => acc + r.beds.length, 0)} Beds</p>
                             </div>
                         </div>
                         {expandedFloor === floor.id ? <ChevronUp className="text-gray-400" /> : <ChevronDown className="text-gray-400" />}
@@ -136,7 +191,7 @@ export function InfrastructureView({ initialData }: InfrastructureViewProps) {
                     {expandedFloor === floor.id && (
                         <div className="px-8 pb-8 animate-in fade-in slide-in-from-top-4 duration-300">
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-4 border-t border-gray-50">
-                                {floor.rooms.map((room: any) => (
+                                {floor.rooms.map((room) => (
                                     <div key={room.id} className="bg-gray-50/50 rounded-2xl p-6 border border-gray-100">
                                         <div className="flex justify-between items-start mb-6">
                                             <div>
@@ -159,7 +214,7 @@ export function InfrastructureView({ initialData }: InfrastructureViewProps) {
                                         </div>
 
                                         <div className="grid grid-cols-4 gap-3">
-                                            {room.beds.map((bed: any) => (
+                                            {room.beds.map((bed) => (
                                                 <div key={bed.id} className="relative group">
                                                     {!bed.isOccupied && (
                                                         <button
@@ -214,8 +269,9 @@ export function InfrastructureView({ initialData }: InfrastructureViewProps) {
                                                                             setSwapSelectedFloor(null);
                                                                             setSwapSelectedRoom(null);
                                                                             setSwapSelectedBed(null);
-                                                                        } catch (e: any) {
-                                                                            toast.error(e.response?.data?.error || "Failed to load resident details");
+                                                                        } catch (e: unknown) {
+                                                                            const err = e as { response?: { data?: { error?: string } } };
+                                                                            toast.error(err.response?.data?.error || "Failed to load resident details");
                                                                         }
                                                                     })();
                                                                 }
@@ -265,7 +321,7 @@ export function InfrastructureView({ initialData }: InfrastructureViewProps) {
                                         className="w-full bg-gray-50 rounded-xl px-4 py-3 outline-none font-bold text-sm"
                                         value={swapSelectedFloor?.id || ""}
                                         onChange={(e) => {
-                                            const floor = roomsData.find((f: any) => f.id === e.target.value);
+                                            const floor = roomsData.find((f) => f.id === e.target.value) ?? null;
                                             setSwapSelectedFloor(floor);
                                             setSwapSelectedRoom(null);
                                             setSwapSelectedBed(null);
@@ -273,7 +329,7 @@ export function InfrastructureView({ initialData }: InfrastructureViewProps) {
                                         }}
                                     >
                                         <option value="">Select Floor</option>
-                                        {roomsData.map((f: any) => (
+                                        {roomsData.map((f) => (
                                             <option key={f.id} value={f.id}>{f.name}</option>
                                         ))}
                                     </select>
@@ -283,14 +339,14 @@ export function InfrastructureView({ initialData }: InfrastructureViewProps) {
                                         disabled={!swapSelectedFloor}
                                         value={swapSelectedRoom?.id || ""}
                                         onChange={(e) => {
-                                            const room = swapSelectedFloor?.rooms?.find((r: any) => r.id === e.target.value);
+                                            const room = swapSelectedFloor?.rooms?.find((r) => r.id === e.target.value) ?? null;
                                             setSwapSelectedRoom(room);
                                             setSwapSelectedBed(null);
                                             setSwapForm({ targetBedId: "" });
                                         }}
                                     >
                                         <option value="">Select Room</option>
-                                        {swapSelectedFloor?.rooms?.map((r: any) => (
+                                        {swapSelectedFloor?.rooms?.map((r) => (
                                             <option key={r.id} value={r.id}>Room {r.number} ({r.type})</option>
                                         ))}
                                     </select>
@@ -303,8 +359,8 @@ export function InfrastructureView({ initialData }: InfrastructureViewProps) {
                                         </p>
                                         <div className="grid grid-cols-4 gap-3">
                                             {swapSelectedRoom.beds
-                                                .filter((b: any) => b.isOccupied && b.id !== occupantDetails.bedId)
-                                                .map((b: any) => (
+                                                .filter((b) => b.isOccupied && b.id !== occupantDetails.bedId)
+                                                .map((b) => (
                                                     <button
                                                         key={b.id}
                                                         onClick={() => {
@@ -322,7 +378,7 @@ export function InfrastructureView({ initialData }: InfrastructureViewProps) {
                                                     </button>
                                                 ))}
                                         </div>
-                                        {swapSelectedRoom.beds.filter((b: any) => b.isOccupied && b.id !== occupantDetails.bedId).length === 0 && (
+                                        {swapSelectedRoom.beds.filter((b) => b.isOccupied && b.id !== occupantDetails.bedId).length === 0 && (
                                             <div className="p-3 bg-gray-50 rounded-xl text-center">
                                                 <p className="text-xs font-bold text-gray-400">No other occupied beds in this room.</p>
                                             </div>

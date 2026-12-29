@@ -2,18 +2,34 @@
 
 import { useEffect, useState } from "react";
 import {
-    Bell, Megaphone, Clock, Calendar,
-    MessageSquare, CheckCircle2, AlertCircle,
-    Send, Loader2, ChevronRight, User,
-    ClipboardList, DoorOpen
+    Bell, Megaphone, Clock,
+    MessageSquare,
+    Send, Loader2, ChevronRight,
+    DoorOpen
 } from "lucide-react";
 import axios from "axios";
 import { format } from "date-fns";
 import { toast } from "react-hot-toast";
 
+interface NoticeItem {
+    id: string;
+    title: string;
+    content: string;
+    type: string;
+    createdAt: string;
+}
+
+interface ActivityItem {
+    type: string;
+    title?: string;
+    createdAt: string;
+    user: string;
+    status: string;
+}
+
 export default function OwnerNoticesPage() {
-    const [notices, setNotices] = useState<any[]>([]);
-    const [activity, setActivity] = useState<any[]>([]);
+    const [notices, setNotices] = useState<NoticeItem[]>([]);
+    const [activity, setActivity] = useState<ActivityItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [postLoading, setPostLoading] = useState(false);
     const [newNotice, setNewNotice] = useState({ title: "", content: "", type: "INFO" });

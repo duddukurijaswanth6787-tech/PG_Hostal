@@ -51,8 +51,9 @@ export async function GET(_: Request, { params }: { params: { id: string } }) {
         }
 
         return ApiResponse.success(booking, "Resident fetched");
-    } catch (error: any) {
-        return ApiResponse.internalError(error.message);
+    } catch (error: unknown) {
+        const err = error as { message?: string };
+        return ApiResponse.internalError(err?.message);
     }
 }
 

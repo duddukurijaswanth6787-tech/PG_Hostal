@@ -23,7 +23,7 @@ export async function GET(req: Request) {
 
         const result = await BookingService.getPaginatedBookings(page, limit, status);
 
-        return ApiResponse.success(result.data, result.metadata);
+        return ApiResponse.success(result.data, "Bookings fetched successfully", result.metadata);
     } catch (error) {
         logger.error("Fetch Bookings API Error:", { error });
         return ApiResponse.internalError();

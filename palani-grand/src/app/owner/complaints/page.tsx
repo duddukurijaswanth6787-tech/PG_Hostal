@@ -2,16 +2,39 @@
 
 import { useEffect, useState } from "react";
 import {
-    MessageSquare, AlertCircle, CheckCircle2,
-    Clock, Loader2, Filter, Search, MoreVertical,
-    ChevronRight, MapPin, User, Bed, DoorOpen
+    MessageSquare, CheckCircle2,
+    Loader2, User, DoorOpen
 } from "lucide-react";
 import axios from "axios";
 import { format } from "date-fns";
 import { toast } from "react-hot-toast";
 
+interface ComplaintItem {
+    id: string;
+    category: string;
+    title: string;
+    description: string;
+    status: string;
+    createdAt: string;
+    user: {
+        name?: string | null;
+        image?: string | null;
+        profile?: {
+            fullName?: string | null;
+        } | null;
+        bookings?: Array<{
+            bed?: {
+                room?: {
+                    number?: string | null;
+                    floorId?: string | null;
+                } | null;
+            } | null;
+        }>;
+    };
+}
+
 export default function OwnerComplaintsPage() {
-    const [complaints, setComplaints] = useState<any[]>([]);
+    const [complaints, setComplaints] = useState<ComplaintItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [filter, setFilter] = useState("ALL");
     const [updatingId, setUpdatingId] = useState<string | null>(null);

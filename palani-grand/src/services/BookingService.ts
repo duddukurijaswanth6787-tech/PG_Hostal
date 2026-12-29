@@ -3,12 +3,34 @@ import logger from "@/lib/logger";
 import { sendBookingConfirmationEmail } from "@/lib/mail";
 import { NotificationRepository } from "@/repositories/NotificationRepository";
 import { PaymentRepository } from "@/repositories/PaymentRepository";
+import { RoomRepository } from "@/repositories/RoomRepository";
+import { UserRepository } from "@/repositories/UserRepository";
+import { AuditService } from "@/services/AuditService";
+import prisma from "@/lib/prisma";
+import { BookingStatus, Prisma } from "@prisma/client";
+
+export interface BookingProfileInput {
+    fullName?: string;
+    dob?: string | Date;
+    gender?: string;
+    mobile?: string;
+    alternateMobile?: string;
+    address?: string;
+    idType?: string;
+    idNumber?: string;
+    emergencyName?: string;
+    emergencyNumber?: string;
+    occupation?: string;
+    company?: string;
+    role?: string;
+    workAddress?: string;
+}
 
 export class BookingService {
     static async getPaginatedBookings(page: number, limit: number, status?: string) {
         try {
             const skip = (page - 1) * limit;
-            const where = status ? { status: status as any } : {};
+            const where: Prisma.BookingWhereInput = status ? { status: status as BookingStatus } : {};
 
             logger.info("Fetching owner bookings", { page, limit, skip, status });
 
@@ -48,12 +70,11 @@ export class BookingService {
             const updatedBooking = await BookingRepository.update(bookingId, {
                 bedId: bedId,
                 status: "APPROVED",
-                rentAmount: parseFloat(rentAmount as any),
+                rentAmount: parseFloat(String(rentAmount)),
                 updatedAt: new Date()
             });
 
             // 2. Mark Bed as occupied
-            const { RoomRepository } = require("@/repositories/RoomRepository");
             await RoomRepository.updateBedStatus(bedId, true);
 
             // 3. Create Notification & Initial Payment Record
@@ -63,12 +84,22 @@ export class BookingService {
             });
 
             if (booking) {
-                const b = booking as any;
+                const b = booking as typeof booking & {
+                    user?: {
+                        email?: string | null;
+                        name?: string | null;
+                        profile?: { fullName?: string | null } | null;
+                    } | null;
+                    bed?: {
+                        number?: string | null;
+                        room?: { number?: string | null } | null;
+                    } | null;
+                };
                 // Initial payment: Rent + Fixed Deposit
                 const DEPOSIT_AMOUNT = 2000;
                 await PaymentRepository.create({
                     bookingId: bookingId,
-                    amount: parseFloat(rentAmount as any) + DEPOSIT_AMOUNT,
+                    amount: parseFloat(String(rentAmount)) + DEPOSIT_AMOUNT,
                     status: "PENDING",
                     method: "RAZORPAY",
                     createdAt: new Date(),
@@ -81,20 +112,22 @@ export class BookingService {
                 );
 
                 // 4. Send Email
-                try {
-                    await sendBookingConfirmationEmail(
-                        b.user?.email!,
-                        b.user?.profile?.fullName || b.user?.name || "Customer",
-                        b.bed?.room?.number || "Assigned",
-                        parseFloat(rentAmount as any)
-                    );
-                } catch (emailError) {
-                    logger.error("Email notification failed", { emailError });
+                if (b.user?.email) {
+                    try {
+                        await sendBookingConfirmationEmail(
+                            b.user.email,
+                            b.user?.profile?.fullName || b.user?.name || "Customer",
+                            b.bed?.room?.number || "Assigned",
+                            parseFloat(String(rentAmount))
+                        );
+                    } catch (emailError) {
+                        logger.error("Email notification failed", { emailError });
+                    }
                 }
             }
 
             return updatedBooking;
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error("ASSIGN FULL ERROR:", error);
             console.error("ASSIGN INPUT:", { bookingId, bedId, rentAmount });
             logger.error("Error in BookingService.assignBed", { error });
@@ -102,7 +135,7 @@ export class BookingService {
         }
     }
 
-    static async createBookingRequest(userId: string, roomId: string, profileData: any) {
+    static async createBookingRequest(userId: string, roomId: string, profileData: BookingProfileInput) {
         const inputData = { userId, roomId, profileData };
         try {
             logger.info("Starting booking request process", { userId, roomId });
@@ -110,7 +143,7 @@ export class BookingService {
             // 1. One booking per user
             const existingBooking = await BookingRepository.findFirst({
                 userId,
-                status: { in: ["PENDING", "APPROVED", "CONFIRMED"] as any }
+                status: { in: ["PENDING", "APPROVED", "CONFIRMED"] as BookingStatus[] }
             });
 
             if (existingBooking) {
@@ -119,8 +152,7 @@ export class BookingService {
             }
 
             // 2. Room check
-            const { RoomRepository } = require("@/repositories/RoomRepository");
-            const room = await RoomRepository.findById(roomId, { beds: { where: { isOccupied: false } } });
+            const room = await RoomRepository.findByIdWithAvailableBeds(roomId);
             
             if (!room) {
                 logger.warn("Booking request failed: Room not found", { roomId });
@@ -136,7 +168,7 @@ export class BookingService {
 
             logger.info("Selected bed for request", { bedId: targetBed.id, roomNumber: room.number });
 
-            const parseDate = (d: any) => {
+            const parseDate = (d: string | Date | undefined | null) => {
                 if (!d) return new Date();
                 const date = new Date(d);
                 return isNaN(date.getTime()) ? new Date() : date;
@@ -144,7 +176,6 @@ export class BookingService {
 
             // 3. Upsert Profile
             try {
-                const { UserRepository } = require("@/repositories/UserRepository");
                 logger.info("Updating user profile", { userId });
                 await UserRepository.upsertProfile(userId, {
                     fullName: profileData.fullName || "User",
@@ -180,7 +211,7 @@ export class BookingService {
             logger.info("Booking request created successfully", { bookingId: newBooking.id });
             return newBooking;
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error("FULL ERROR:", error);
             console.error("INPUT DATA:", inputData);
             logger.error("Error in BookingService.createBookingRequest", { error });
@@ -213,7 +244,10 @@ export class BookingService {
             }
 
             // 2. Update Booking
-            const data: any = {
+            const data: Prisma.BookingUpdateInput & {
+                nextDueDate?: Date;
+                nextPaymentAmount?: number;
+            } = {
                 bed: { connect: { id: newBedId } },
                 rentAmount: newAmount,
                 updatedAt: new Date()
@@ -224,7 +258,7 @@ export class BookingService {
             }
 
             if (nextPaymentAmount !== undefined) {
-                data.nextPaymentAmount = parseFloat(nextPaymentAmount as any);
+                data.nextPaymentAmount = parseFloat(String(nextPaymentAmount));
             }
 
             const updated = await prisma.booking.update({
@@ -232,7 +266,6 @@ export class BookingService {
                 data
             });
 
-            const { AuditService } = require("./AuditService");
             await AuditService.logAction({
                 action: "BOOKING_MODIFIED",
                 details: `Booking ${bookingId} updated: Bed ${newBedId}, Rent ${newAmount}${nextDueDate ? `, Next Due ${nextDueDate}` : ''}`,
@@ -252,8 +285,6 @@ export class BookingService {
         try {
             logger.info("Vacating booking", { bookingId, bedId });
 
-            const prisma = (await import("@/lib/prisma")).default;
-
             await prisma.bed.update({ where: { id: bedId }, data: { isOccupied: false } });
 
             const updated = await prisma.booking.update({
@@ -261,7 +292,6 @@ export class BookingService {
                 data: { status: "CHECKED_OUT", updatedAt: new Date() }
             });
 
-            const { AuditService } = require("./AuditService");
             await AuditService.logAction({
                 action: "BOOKING_VACATED",
                 details: `Booking ${bookingId} vacated bed ${bedId}`,

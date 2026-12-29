@@ -17,8 +17,9 @@ export async function GET(_: Request, { params }: { params: { id: string } }) {
 
         const detail = await PaymentService.getUserPaymentsDetail(userId);
         return ApiResponse.success(detail, "User payments fetched");
-    } catch (error: any) {
-        return ApiResponse.internalError(error.message);
+    } catch (error: unknown) {
+        const err = error as { message?: string };
+        return ApiResponse.internalError(err?.message);
     }
 }
 

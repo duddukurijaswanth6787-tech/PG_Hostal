@@ -6,7 +6,7 @@ import * as XLSX from 'xlsx';
  * @param fileName The name of the downloaded file
  */
 export const exportToExcel = (
-    sheets: { name: string; data: any[] }[],
+    sheets: { name: string; data: object[] }[],
     fileName: string = 'Hostel_Report'
 ) => {
     // 1. Create a new workbook

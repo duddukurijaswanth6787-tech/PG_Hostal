@@ -1,11 +1,17 @@
 "use client";
 
-import { Bell, Search, User, Menu } from "lucide-react";
+import { Bell, Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import type { FC } from "react";
 import axios from "axios";
 
-export default function OwnerHeader({ title, onMenuClick }: { title: string; onMenuClick?: () => void }) {
+interface OwnerHeaderProps {
+    title: string;
+    onMenuClick?: () => void;
+}
+
+const OwnerHeader: FC<OwnerHeaderProps> = () => {
     const [notificationCount, setNotificationCount] = useState(0);
 
     useEffect(() => {
@@ -63,4 +69,6 @@ export default function OwnerHeader({ title, onMenuClick }: { title: string; onM
             </div>
         </header>
     );
-}
+};
+
+export default OwnerHeader;

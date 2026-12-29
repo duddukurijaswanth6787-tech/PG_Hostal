@@ -17,7 +17,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
         const payments = await PaymentService.getPaymentsByBookingId(params.id);
 
         return ApiResponse.success(payments);
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error("Customer Payments API Error", { error });
         return ApiResponse.internalError();
     }

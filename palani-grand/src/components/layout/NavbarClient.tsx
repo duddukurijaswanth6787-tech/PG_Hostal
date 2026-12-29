@@ -7,7 +7,7 @@ import { Home, User, Menu, X, LogOut, ChevronRight } from "lucide-react";
 import { Session } from "next-auth";
 
 interface NavbarClientProps {
-    session: any; // Using any to avoid strict type issues with augmented role
+    session: Session | null;
 }
 
 export default function NavbarClient({ session }: NavbarClientProps) {
@@ -28,7 +28,7 @@ export default function NavbarClient({ session }: NavbarClientProps) {
                                 <Home className="w-5 h-5 md:w-6 md:h-6" />
                             </div>
                             <span className="text-lg md:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-600 to-purple-600">
-                                Hostal Name
+                                Palani Grand
                             </span>
                         </Link>
                     </div>

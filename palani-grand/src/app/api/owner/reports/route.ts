@@ -67,12 +67,12 @@ export async function GET() {
             select: { gender: true, occupation: true }
         });
 
-        const genderDist = profiles.reduce((acc: any, p) => {
+        const genderDist = profiles.reduce((acc: Record<string, number>, p) => {
             acc[p.gender] = (acc[p.gender] || 0) + 1;
             return acc;
         }, {});
 
-        const occupationDist = profiles.reduce((acc: any, p) => {
+        const occupationDist = profiles.reduce((acc: Record<string, number>, p) => {
             acc[p.occupation] = (acc[p.occupation] || 0) + 1;
             return acc;
         }, {});

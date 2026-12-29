@@ -3,7 +3,7 @@ import { authOptions } from "@/lib/auth";
 import { ComplaintService } from "@/services/ComplaintService";
 import { ApiResponse } from "@/lib/api-response";
 import logger from "@/lib/logger";
-import { ComplaintUpdateSchema } from "@/lib/validations";
+import { ComplaintUpdateSchema } from "@/lib/validation";
 
 export async function GET(req: Request) {
     try {

@@ -14,7 +14,7 @@ export class AuthRepository {
         const db = await getStandaloneDb();
         const now = new Date();
 
-        const userDoc: any = {
+        const userDoc = {
             name: data.name ?? null,
             email: data.email ?? null,
             password: data.password ?? null,
@@ -27,8 +27,8 @@ export class AuthRepository {
         const userInsert = await db.collection("User").insertOne(userDoc);
         const userId = userInsert.insertedId;
 
-        const profileCreate: any =
-            (data as any).profile?.create ||
+        const profileCreate: Record<string, unknown> =
+            (data.profile?.create as Record<string, unknown> | undefined) ||
             {
                 fullName: data.name || "User",
                 dob: now,

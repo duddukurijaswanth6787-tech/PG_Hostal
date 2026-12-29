@@ -1,5 +1,7 @@
 import { ComplaintRepository } from "@/repositories/ComplaintRepository";
 import logger from "@/lib/logger";
+import { AuditService } from "@/services/AuditService";
+import { ComplaintStatus } from "@prisma/client";
 
 export class ComplaintService {
     static async getPaginatedComplaints(page: number, limit: number) {
@@ -23,10 +25,9 @@ export class ComplaintService {
         }
     }
 
-    static async updateStatus(id: string, status: any, userId: string) {
+    static async updateStatus(id: string, status: ComplaintStatus, userId: string) {
         try {
             const updated = await ComplaintRepository.update(id, { status });
-            const { AuditService } = require("./AuditService");
             await AuditService.logAction({
                 action: `COMPLAINT_STATUS_${status}`,
                 details: `Complaint ${id} status updated to ${status}`,

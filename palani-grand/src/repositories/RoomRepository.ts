@@ -10,6 +10,17 @@ export class RoomRepository {
         });
     }
 
+    static async findByIdWithAvailableBeds(id: string) {
+        return prisma.room.findUnique({
+            where: { id },
+            include: {
+                beds: {
+                    where: { isOccupied: false }
+                }
+            }
+        });
+    }
+
     static async count(where?: Prisma.RoomWhereInput) {
         return prisma.room.count({ where });
     }
@@ -75,8 +86,9 @@ export class RoomRepository {
                 where: { id: bedId },
                 data: { isOccupied }
             });
-        } catch (error: any) {
-            if (error?.code !== "P2031") {
+        } catch (error: unknown) {
+            const err = error as { code?: string };
+            if (err?.code !== "P2031") {
                 throw error;
             }
 

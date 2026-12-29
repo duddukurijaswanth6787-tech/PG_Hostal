@@ -7,14 +7,38 @@ import axios from "axios";
 import { format } from "date-fns";
 import { useRouter } from "next/navigation";
 
+interface PaymentItem {
+    id: string;
+    amount: number;
+    method: string | null;
+    status: string;
+    createdAt: string | Date;
+    booking?: {
+        user?: {
+            name?: string | null;
+            profile?: {
+                fullName?: string | null;
+            } | null;
+        } | null;
+    } | null;
+}
+
+interface UpcomingPaymentItem {
+    customerName: string;
+    roomNumber: string | number;
+    daysRemaining: number;
+    amountDue: number;
+    dueDate: string;
+}
+
 interface PaymentsViewProps {
-    initialPayments: any[];
-    initialUpcoming: any[];
+    initialPayments: PaymentItem[];
+    initialUpcoming: UpcomingPaymentItem[];
 }
 
 export default function PaymentsView({ initialPayments, initialUpcoming }: PaymentsViewProps) {
-    const [payments, setPayments] = useState(initialPayments);
-    const [upcomingPayments, setUpcomingPayments] = useState(initialUpcoming);
+    const [payments, setPayments] = useState<PaymentItem[]>(initialPayments);
+    const [upcomingPayments] = useState<UpcomingPaymentItem[]>(initialUpcoming);
     const [loading, setLoading] = useState(false);
     const [filter, setFilter] = useState("ALL");
     const router = useRouter();
@@ -38,7 +62,7 @@ export default function PaymentsView({ initialPayments, initialUpcoming }: Payme
                     if (detail?.metadata?.fullName) {
                         setUserFilter({ userId: parsed.userId, name: detail.metadata.fullName });
                     }
-                } catch (e) {
+                } catch {
                     toast.error("Failed to load customer payments");
                 } finally {
                     setLoading(false);
@@ -72,8 +96,9 @@ export default function PaymentsView({ initialPayments, initialUpcoming }: Payme
             await axios.post("/api/owner/payments/confirm-cash", { paymentId });
             toast.success(`Cash payment confirmed for ${name}`);
             fetchPayments();
-        } catch (error: any) {
-            toast.error(error.response?.data?.error || "Failed to confirm payment");
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string } } };
+            toast.error(err.response?.data?.error || "Failed to confirm payment");
         }
     };
 
@@ -82,14 +107,14 @@ export default function PaymentsView({ initialPayments, initialUpcoming }: Payme
     };
 
     const filteredPayments = useMemo(() => {
-        const byMethod = (p: any) => {
+        const byMethod = (p: PaymentItem) => {
             if (filter === "ALL") return true;
             if (filter === "ONLINE") return p.method !== "CASH";
             if (filter === "CASH") return p.method === "CASH";
             return true;
         };
 
-        return payments.filter((p: any) => byMethod(p));
+        return payments.filter((p) => byMethod(p));
     }, [payments, filter]);
 
     const totalCollection = payments.reduce((sum, p) => p.status === 'SUCCESS' ? sum + p.amount : sum, 0);
@@ -147,7 +172,7 @@ export default function PaymentsView({ initialPayments, initialUpcoming }: Payme
                         <AlertCircle className="text-indigo-600" size={20} /> Upcoming & Overdue Payments
                     </h2>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {upcomingPayments.map((payment: any, idx: number) => (
+                        {upcomingPayments.map((payment, idx: number) => (
                             <div key={idx} className="bg-white p-6 rounded-2xl border border-indigo-100 shadow-sm flex flex-col justify-between">
                                 <div>
                                     <div className="flex justify-between items-start mb-2">
@@ -206,7 +231,7 @@ export default function PaymentsView({ initialPayments, initialUpcoming }: Payme
                                         <td colSpan={5} className="px-8 py-10 text-center text-gray-500">No payment records found.</td>
                                     </tr>
                                 ) : (
-                                    filteredPayments.map((payment: any) => (
+                                    filteredPayments.map((payment) => (
                                         <tr key={payment.id} className="hover:bg-gray-50/50 transition-colors">
                                             <td className="px-8 py-5">
                                                 <div className="flex items-center gap-4">

@@ -25,7 +25,11 @@ export class AuditService {
         }
     }
 
-    static async getPaginatedLogs(page: number, limit: number, filters: any = {}) {
+    static async getPaginatedLogs(
+        page: number,
+        limit: number,
+        filters: { type?: string | null; action?: string | null } = {}
+    ) {
         try {
             const skip = (page - 1) * limit;
             const where = {

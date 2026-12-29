@@ -27,7 +27,7 @@ const logger = winston.createLogger({
             )
         }),
         new winston.transports.File({ 
-            filename: "error_debug.log", 
+            filename: "logs/error_debug.log", 
             level: "error",
             format: combine(
                 timestamp({ format: "YYYY-MM-DD HH:mm:ss" }),

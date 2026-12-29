@@ -31,11 +31,11 @@ export class ComplaintRepository {
         });
     }
 
-    static async create(data: any) {
+    static async create(data: Prisma.ComplaintUncheckedCreateInput) {
         return prisma.complaint.create({ data });
     }
 
-    static async update(id: string, data: any) {
+    static async update(id: string, data: Prisma.ComplaintUpdateInput) {
         return prisma.complaint.update({
             where: { id },
             data

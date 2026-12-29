@@ -3,7 +3,6 @@
 import { useState } from "react";
 import OwnerSidebar from "./Sidebar";
 import OwnerHeader from "./Header";
-import { Menu } from "lucide-react";
 
 interface OwnerLayoutProps {
     children: React.ReactNode;

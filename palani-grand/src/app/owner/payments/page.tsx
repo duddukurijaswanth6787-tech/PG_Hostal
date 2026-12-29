@@ -3,7 +3,6 @@ import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { PaymentService } from "@/services/PaymentService";
 import PaymentsView from "@/components/owner/payments/PaymentsView";
-import axios from "axios";
 
 // Helper to fetch upcoming from API since it uses native Mongo driver logic for now
 async function getUpcoming(baseUrl: string) {

@@ -6,14 +6,57 @@ import { format } from "date-fns";
 import axios from "axios";
 import { toast } from "react-hot-toast";
 
+interface CustomerBooking {
+    id: string;
+    status?: string;
+    rentAmount?: number | null;
+    nextPaymentAmount?: number | null;
+    nextDueDate?: string | Date | null;
+    checkInDate?: string | Date | null;
+    bed?: {
+        id: string;
+        number: string;
+        room?: {
+            number?: string | null;
+            type?: string | null;
+        } | null;
+    } | null;
+}
+
+export interface CustomerRecord {
+    id: string;
+    name?: string | null;
+    email?: string | null;
+    image?: string | null;
+    profile?: {
+        fullName?: string | null;
+        mobileNumber?: string | null;
+        dob?: string | Date | null;
+        gender?: string | null;
+        occupation?: string | null;
+        permanentAddress?: string | null;
+        idType?: string | null;
+        idNumber?: string | null;
+    } | null;
+    bookings?: CustomerBooking[];
+}
+
+interface CustomerPaymentRecord {
+    id: string;
+    amount: number;
+    status: string;
+    method?: string | null;
+    createdAt: string | Date;
+}
+
 interface CustomerModalsProps {
     isOpen: boolean;
     setIsOpen: (open: boolean) => void;
-    customer: any;
+    customer: CustomerRecord | null;
 }
 
 export function CustomerModals({ isOpen, setIsOpen, customer }: CustomerModalsProps) {
-    const [payments, setPayments] = useState<any[]>([]);
+    const [payments, setPayments] = useState<CustomerPaymentRecord[]>([]);
     const [loading, setLoading] = useState(false);
 
     // Payment Management State
@@ -46,15 +89,15 @@ export function CustomerModals({ isOpen, setIsOpen, customer }: CustomerModalsPr
         }
     }, [isOpen, customer]);
 
-    const fetchPayments = async (bookingId: string, activeBooking?: any) => {
+    const fetchPayments = async (bookingId: string, activeBooking?: CustomerBooking) => {
         try {
             setLoading(true);
             const response = await axios.get(`/api/owner/customers/${bookingId}/payments`);
-            const paymentRows = response.data.data || [];
+            const paymentRows: CustomerPaymentRecord[] = response.data.data || [];
             setPayments(paymentRows);
 
             // Auto-calculate fee cycle from customer data.
-            const latestSuccess = paymentRows.find((p: any) => p.status === "SUCCESS");
+            const latestSuccess = paymentRows.find((p) => p.status === "SUCCESS");
             const computedStart = latestSuccess?.createdAt
                 ? new Date(latestSuccess.createdAt)
                 : activeBooking?.checkInDate
@@ -82,7 +125,7 @@ export function CustomerModals({ isOpen, setIsOpen, customer }: CustomerModalsPr
 
     const handleUpdateFee = async () => {
         try {
-            const activeBooking = customer.bookings[0];
+            const activeBooking = customer?.bookings?.[0];
             if (!activeBooking) return;
             if (!feeDate) {
                 toast.error("Please select next due date");
@@ -122,7 +165,7 @@ export function CustomerModals({ isOpen, setIsOpen, customer }: CustomerModalsPr
                     <div className="flex items-center gap-4">
                         <div className="w-16 h-16 rounded-full bg-white/20 backdrop-blur-md border-2 border-white/30 flex items-center justify-center text-xl font-bold text-white shadow-inner">
                             {customer.image ? (
-                                <img src={customer.image} alt={customer.name} className="w-full h-full rounded-full object-cover" />
+                                <img src={customer.image} alt={customer.name || "User"} className="w-full h-full rounded-full object-cover" />
                             ) : (
                                 customer.name?.[0]?.toUpperCase() || "U"
                             )}

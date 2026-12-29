@@ -18,11 +18,12 @@ export async function POST(req: Request) {
         );
 
         return ApiResponse.success(null, "Payment verified successfully");
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error("Razorpay Verify API Error", { error });
         
-        if (error.message === "Invalid signature") {
-            return ApiResponse.error(error.message, 400);
+        const err = error as { message?: string };
+        if (err?.message === "Invalid signature") {
+            return ApiResponse.error(err.message, 400);
         }
         
         return ApiResponse.internalError();

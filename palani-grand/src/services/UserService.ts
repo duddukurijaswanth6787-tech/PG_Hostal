@@ -1,11 +1,12 @@
 import { UserRepository } from "@/repositories/UserRepository";
 import logger from "@/lib/logger";
+import { Prisma } from "@prisma/client";
 
 export class UserService {
     static async getCustomers(page: number, limit: number, search?: string) {
         try {
             const skip = (page - 1) * limit;
-            const where: any = { role: "CUSTOMER" };
+            const where: Prisma.UserWhereInput = { role: "CUSTOMER" };
             if (search) {
                 where.OR = [
                     { name: { contains: search, mode: "insensitive" } },

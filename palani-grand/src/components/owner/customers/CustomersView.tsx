@@ -2,21 +2,21 @@
 
 import { useState, useEffect } from "react";
 import { Search, Filter, Phone, ShieldCheck, UserMinus, Trash2, Loader2, UserX } from "lucide-react";
-import { CustomerModals } from "@/components/owner/customers/CustomerModals";
+import { CustomerModals, CustomerRecord } from "@/components/owner/customers/CustomerModals";
 import axios from "axios";
 import { toast } from "react-hot-toast";
 
 interface CustomersViewProps {
-    initialCustomers: any[];
+    initialCustomers: CustomerRecord[];
 }
 
 export default function CustomersView({ initialCustomers }: CustomersViewProps) {
-    const [customers, setCustomers] = useState(initialCustomers);
+    const [customers, setCustomers] = useState<CustomerRecord[]>(initialCustomers);
     const [loading, setLoading] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
     const [filterActive, setFilterActive] = useState(false);
     
-    const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
+    const [selectedCustomer, setSelectedCustomer] = useState<CustomerRecord | null>(null);
     const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
     const fetchCustomers = async (search: string) => {
@@ -38,19 +38,19 @@ export default function CustomersView({ initialCustomers }: CustomersViewProps) 
         return () => clearTimeout(delaySearch);
     }, [searchTerm]);
 
-    const filteredCustomers = customers.filter((c: any) => {
+    const filteredCustomers = customers.filter((c) => {
         if (filterActive) {
             return c.bookings?.[0]?.status === "CONFIRMED";
         }
         return true;
     });
 
-    const handleDelete = async (customer: any) => {
+    const handleDelete = async (customer: CustomerRecord) => {
         if (confirm(`Are you sure you want to permanently delete ${customer.profile?.fullName || customer.name}? This action cannot be undone.`)) {
             try {
                 await axios.delete(`/api/owner/customers/${customer.id}`);
                 toast.success("Customer deleted successfully");
-                setCustomers(customers.filter((c: any) => c.id !== customer.id));
+                setCustomers(customers.filter((c) => c.id !== customer.id));
             } catch (error) {
                 console.error("Delete error:", error);
                 toast.error("Failed to delete customer");
@@ -113,7 +113,7 @@ export default function CustomersView({ initialCustomers }: CustomersViewProps) 
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-50 text-sm">
-                            {filteredCustomers.map((customer: any) => {
+                            {filteredCustomers.map((customer) => {
                                 const activeBooking = customer.bookings?.[0];
                                 const bed = activeBooking?.bed;
                                 const room = bed?.room;
@@ -124,7 +124,7 @@ export default function CustomersView({ initialCustomers }: CustomersViewProps) 
                                             <div className="flex items-center gap-4">
                                                 <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-indigo-50 bg-indigo-100 flex items-center justify-center">
                                                     {customer.image ? (
-                                                        <img src={customer.image} alt={customer.profile?.fullName || customer.name} className="w-full h-full object-cover" />
+                                                        <img src={customer.image} alt={customer.profile?.fullName || customer.name || "Customer"} className="w-full h-full object-cover" />
                                                     ) : (
                                                         <span className="text-indigo-600 font-bold uppercase">{customer.name?.[0] || "U"}</span>
                                                     )}

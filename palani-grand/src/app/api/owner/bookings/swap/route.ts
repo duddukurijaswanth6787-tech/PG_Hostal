@@ -51,9 +51,9 @@ export async function POST(req: Request) {
 
         return ApiResponse.success(null, "Residents swapped successfully");
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error("Swap Resident Error:", error);
-        return ApiResponse.internalError(error.message);
+        const err = error as { message?: string };
+        return ApiResponse.internalError(err?.message);
     }
-}
 }

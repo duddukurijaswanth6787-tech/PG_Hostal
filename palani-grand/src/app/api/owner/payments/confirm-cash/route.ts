@@ -19,7 +19,7 @@ export async function POST(req: Request) {
         await PaymentService.confirmCashPayment(paymentId);
 
         return ApiResponse.success(null, "Cash payment confirmed successfully");
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error("Confirm Cash API Error", { error });
         return ApiResponse.internalError();
     }

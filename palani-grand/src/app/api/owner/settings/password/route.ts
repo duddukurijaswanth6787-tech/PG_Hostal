@@ -4,7 +4,7 @@ import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { isValidObjectId } from "@/lib/validation";
-import { logAction } from "@/lib/audit";
+import { AuditService } from "@/services/AuditService";
 
 export async function POST(req: Request) {
     try {
@@ -46,7 +46,7 @@ export async function POST(req: Request) {
             data: { password: hashedNewPassword }
         });
 
-        await logAction({
+        await AuditService.logAction({
             action: "PASSWORD_CHANGED",
             details: "User successfully changed their account password",
             entityType: "USER",

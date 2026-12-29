@@ -46,7 +46,7 @@ export async function POST(req: Request) {
             amount: order.amount,
             currency: order.currency,
         }, "Order created successfully");
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error("Razorpay Create Order Error", { error });
         return ApiResponse.internalError();
     }

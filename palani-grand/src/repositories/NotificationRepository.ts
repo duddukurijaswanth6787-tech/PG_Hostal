@@ -11,8 +11,9 @@ export class NotificationRepository {
                     isRead: false
                 }
             });
-        } catch (error: any) {
-            if (error?.code !== "P2031") {
+        } catch (error: unknown) {
+            const err = error as { code?: string };
+            if (err?.code !== "P2031") {
                 throw error;
             }
 

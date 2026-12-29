@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import logger from "@/lib/logger";
 
 export class AuthService {
-    static async signup(data: any) {
+    static async signup(data: { name: string; email: string; password: string }) {
         try {
             const { name, email, password } = data;
 
@@ -44,7 +44,8 @@ export class AuthService {
             logger.info("User signed up successfully", { userId: user.id });
 
             // Remove password from response
-            const { password: _, ...userWithoutPassword } = user;
+            const userWithoutPassword: Omit<typeof user, "password"> & { password?: string | null } = { ...user };
+            delete userWithoutPassword.password;
             return userWithoutPassword;
         } catch (error) {
             logger.error("Signup service error", { error });

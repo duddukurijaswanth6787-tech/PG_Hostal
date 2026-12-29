@@ -49,18 +49,19 @@ export async function POST(req: Request) {
         );
 
         return ApiResponse.success(room, "Room created successfully", undefined, 201);
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const err = error as { message?: string; stack?: string; code?: string };
         logger.error("Create Room API Error:", { 
-            message: error.message,
-            stack: error.stack,
-            code: error.code // Prisma error codes
+            message: err?.message,
+            stack: err?.stack,
+            code: err?.code // Prisma error codes
         });
         
-        if (error.code === 'P2002') {
+        if (err?.code === 'P2002') {
             return ApiResponse.error("Room number already exists", 400);
         }
 
-        return ApiResponse.error(error.message || "Internal server error", 500);
+        return ApiResponse.error(err?.message || "Internal server error", 500);
     }
 }
 
@@ -86,8 +87,9 @@ export async function PUT(req: Request) {
         );
 
         return ApiResponse.success(room);
-    } catch (error: any) {
-        logger.error("Update Room API Error:", { error: error.message });
-        return ApiResponse.error(error.message || "Failed to update room", 400);
+    } catch (error: unknown) {
+        const err = error as { message?: string };
+        logger.error("Update Room API Error:", { error: err?.message });
+        return ApiResponse.error(err?.message || "Failed to update room", 400);
     }
 }

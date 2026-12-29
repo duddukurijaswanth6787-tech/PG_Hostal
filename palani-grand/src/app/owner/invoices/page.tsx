@@ -2,20 +2,65 @@
 
 import { useEffect, useState } from "react";
 import {
-    Search, Calendar, User, Download, Printer,
-    FileText, Loader2, Filter, ChevronRight,
+    Calendar, User, Download, Printer,
+    FileText, Loader2, ChevronRight,
     CheckCircle2, AlertCircle, IndianRupee
 } from "lucide-react";
 import axios from "axios";
 import { format } from "date-fns";
 import { toast } from "react-hot-toast";
 
+interface InvoiceCustomer {
+    id: string;
+    name?: string | null;
+    email?: string | null;
+    profile?: {
+        fullName?: string | null;
+        mobileNumber?: string | null;
+    } | null;
+}
+
+interface InvoiceBooking {
+    id: string;
+    daysInRange: number;
+    estimatedRent: number;
+    bed?: {
+        number: string;
+        room?: {
+            number?: string | null;
+            type?: string | null;
+        } | null;
+    } | null;
+}
+
+interface InvoicePayment {
+    id: string;
+    amount: number;
+    method?: string | null;
+    createdAt: string;
+}
+
+interface InvoiceData {
+    customer: InvoiceCustomer;
+    range: {
+        start: string;
+        end: string;
+    };
+    bookings: InvoiceBooking[];
+    payments: InvoicePayment[];
+    summary: {
+        totalEstimatedRent: number;
+        totalPaid: number;
+        balance: number;
+    };
+}
+
 export default function InvoicesPage() {
-    const [customers, setCustomers] = useState<any[]>([]);
+    const [customers, setCustomers] = useState<InvoiceCustomer[]>([]);
     const [selectedCustomerId, setSelectedCustomerId] = useState("");
     const [startDate, setStartDate] = useState(format(new Date(), "yyyy-MM-01"));
     const [endDate, setEndDate] = useState(format(new Date(), "yyyy-MM-dd"));
-    const [invoiceData, setInvoiceData] = useState<any>(null);
+    const [invoiceData, setInvoiceData] = useState<InvoiceData | null>(null);
     const [loading, setLoading] = useState(false);
     const [customersLoading, setCustomersLoading] = useState(true);
 
@@ -195,7 +240,7 @@ export default function InvoicesPage() {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-50">
-                                    {invoiceData.bookings.map((booking: any) => (
+                                    {invoiceData.bookings.map((booking) => (
                                         <tr key={booking.id}>
                                             <td className="py-6">
                                                 <p className="font-bold text-gray-900">Hostel Rent - Room {booking.bed?.room?.number}</p>
@@ -213,7 +258,7 @@ export default function InvoicesPage() {
                                             </td>
                                         </tr>
                                     ))}
-                                    {invoiceData.payments.map((payment: any) => (
+                                    {invoiceData.payments.map((payment) => (
                                         <tr key={payment.id} className="text-emerald-600">
                                             <td className="py-6">
                                                 <p className="font-bold">Payment Received (Success)</p>

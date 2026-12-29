@@ -12,7 +12,7 @@ export async function POST(req: Request) {
         }
 
         const body = await req.json();
-        const { orderCreationId, razorpayPaymentId, razorpayOrderId, razorpaySignature } = body;
+        const { orderCreationId, razorpayPaymentId, razorpaySignature } = body;
 
         const key_secret = process.env.RAZORPAY_KEY_SECRET;
 

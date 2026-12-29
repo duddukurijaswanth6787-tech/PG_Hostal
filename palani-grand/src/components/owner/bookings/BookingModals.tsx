@@ -1,23 +1,94 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { XCircle, User, Phone, MapPin, Briefcase, Fingerprint, Users, Calendar, Clock, CreditCard, IndianRupee, Bed, Home, Loader2, CheckCircle2 } from "lucide-react";
+import type { ReactNode } from "react";
+import { XCircle, User, Phone, MapPin, Briefcase, Fingerprint, Users, Calendar, CreditCard, IndianRupee, Bed, Home, Loader2, CheckCircle2 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { format } from "date-fns";
 import axios from "axios";
 import { toast } from "react-hot-toast";
 
+export interface BedItem {
+    id: string;
+    number: string;
+    isOccupied: boolean;
+}
+
+export interface RoomItem {
+    id: string;
+    number: string;
+    type: string;
+    floor?: { name?: string | null } | null;
+    beds: BedItem[];
+}
+
+export interface FloorItem {
+    id: string;
+    name: string;
+    rooms: RoomItem[];
+}
+
+interface UserProfile {
+    fullName?: string | null;
+    dob?: string | Date | null;
+    gender?: string | null;
+    mobileNumber?: string | null;
+    alternateNumber?: string | null;
+    permanentAddress?: string | null;
+    idType?: string | null;
+    idNumber?: string | null;
+    occupation?: string | null;
+    collegeOrCompany?: string | null;
+    roleOrCourse?: string | null;
+    workAddress?: string | null;
+    emergencyContactName?: string | null;
+    emergencyContactNumber?: string | null;
+}
+
+export interface BookingRecord {
+    id: string;
+    status: string;
+    createdAt: string | Date;
+    rentAmount?: number | null;
+    user: {
+        name?: string | null;
+        email?: string | null;
+        profile?: UserProfile | null;
+    };
+    bed?: {
+        id: string;
+        number: string;
+        room?: {
+            id: string;
+            number: string;
+            type?: string | null;
+            floor?: {
+                name?: string | null;
+            } | null;
+        } | null;
+    } | null;
+}
+
+interface BookingPaymentRecord {
+    id: string;
+    amount: number;
+    status: string;
+    method?: string | null;
+    createdAt: string | Date;
+}
+
 interface BookingModalsProps {
-    detailsBooking: any;
-    setDetailsBooking: (b: any) => void;
+    detailsBooking: BookingRecord | null;
+    setDetailsBooking: (b: BookingRecord | null) => void;
     isAssignModalOpen: boolean;
     setIsAssignModalOpen: (open: boolean) => void;
-    selectedBooking: any;
-    infrastructure: any[];
+    selectedBooking: BookingRecord | null;
+    infrastructure: FloorItem[];
     onSuccess: () => void;
-    handleApprove: (b: any) => void;
+    handleApprove: (b: BookingRecord) => void;
     isSwapModalOpen: boolean;
     setIsSwapModalOpen: (open: boolean) => void;
-    swapBooking: any;
+    swapBooking: BookingRecord | null;
 }
 
 export function BookingModals({
@@ -33,20 +104,20 @@ export function BookingModals({
     setIsSwapModalOpen,
     swapBooking
 }: BookingModalsProps) {
-    const [customerPayments, setCustomerPayments] = useState<any[]>([]);
+    const [customerPayments, setCustomerPayments] = useState<BookingPaymentRecord[]>([]);
     const [isLoadingPayments, setIsLoadingPayments] = useState(false);
 
     // Assignment state
-    const [selectedFloor, setSelectedFloor] = useState<any>(null);
-    const [selectedRoom, setSelectedRoom] = useState<any>(null);
-    const [selectedBed, setSelectedBed] = useState<any>(null);
+    const [selectedFloor, setSelectedFloor] = useState<FloorItem | null>(null);
+    const [selectedRoom, setSelectedRoom] = useState<RoomItem | null>(null);
+    const [selectedBed, setSelectedBed] = useState<BedItem | null>(null);
     const [customRent, setCustomRent] = useState<number>(0);
     const [isAssigning, setIsAssigning] = useState(false);
 
     // Swap state
-    const [swapFloor, setSwapFloor] = useState<any>(null);
-    const [swapRoom, setSwapRoom] = useState<any>(null);
-    const [swapBed, setSwapBed] = useState<any>(null);
+    const [swapFloor, setSwapFloor] = useState<FloorItem | null>(null);
+    const [swapRoom, setSwapRoom] = useState<RoomItem | null>(null);
+    const [swapBed, setSwapBed] = useState<BedItem | null>(null);
     const [isSwapping, setIsSwapping] = useState(false);
 
     useEffect(() => {
@@ -64,10 +135,10 @@ export function BookingModals({
             // Try to pre-select requested room if it exists
             const requestedRoomId = selectedBooking.bed?.room?.id;
             if (requestedRoomId && infrastructure.length > 0) {
-                const floor = infrastructure.find(f => f.rooms.some((r: any) => r.id === requestedRoomId));
+                const floor = infrastructure.find(f => f.rooms.some((r) => r.id === requestedRoomId));
                 if (floor) {
                     setSelectedFloor(floor);
-                    const room = floor.rooms.find((r: any) => r.id === requestedRoomId);
+                    const room = floor.rooms.find((r) => r.id === requestedRoomId) ?? null;
                     setSelectedRoom(room);
                     setSelectedBed(null);
                     return;
@@ -100,6 +171,7 @@ export function BookingModals({
     };
 
     const handleConfirmAssignment = async () => {
+        if (!selectedBooking) return;
         if (!selectedBed) { toast.error("Please select a bed"); return; }
         try {
             setIsAssigning(true);
@@ -111,9 +183,10 @@ export function BookingModals({
             toast.success("Room assigned and customer notified!");
             setIsAssignModalOpen(false);
             onSuccess();
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error("Assignment error:", error);
-            toast.error(error.response?.data?.message || error.response?.data?.error || "Failed to assign room");
+            const err = error as { response?: { data?: { message?: string; error?: string } } };
+            toast.error(err.response?.data?.message || err.response?.data?.error || "Failed to assign room");
         } finally {
             setIsAssigning(false);
         }
@@ -132,8 +205,9 @@ export function BookingModals({
             toast.success("Residents swapped successfully");
             setIsSwapModalOpen(false);
             onSuccess();
-        } catch (error: any) {
-            const message = error.response?.data?.error || error.response?.data?.message || "Failed to swap residents";
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { message?: string; error?: string } } };
+            const message = err.response?.data?.error || err.response?.data?.message || "Failed to swap residents";
             toast.error(message);
         } finally {
             setIsSwapping(false);
@@ -290,7 +364,7 @@ export function BookingModals({
                                         <div className="space-y-2">
                                             <label className="text-xs font-bold text-gray-700">Floor</label>
                                             <select className="w-full bg-gray-50 rounded-xl px-4 py-3 text-sm font-bold text-gray-900 border-none outline-none focus:ring-2 focus:ring-indigo-100"
-                                                onChange={(e) => { const floor = infrastructure.find(f => f.id === e.target.value); setSelectedFloor(floor); setSelectedRoom(null); setSelectedBed(null); }}
+                                                onChange={(e) => { const floor = infrastructure.find(f => f.id === e.target.value) ?? null; setSelectedFloor(floor); setSelectedRoom(null); setSelectedBed(null); }}
                                                 value={selectedFloor?.id || ""}>
                                                 <option value="">Select Floor</option>
                                                 {infrastructure.map((floor) => (<option key={floor.id} value={floor.id}>{floor.name}</option>))}
@@ -300,10 +374,10 @@ export function BookingModals({
                                             <label className="text-xs font-bold text-gray-700">Room</label>
                                             <select className="w-full bg-gray-50 rounded-xl px-4 py-3 text-sm font-bold text-gray-900 border-none outline-none focus:ring-2 focus:ring-indigo-100"
                                                 disabled={!selectedFloor}
-                                                onChange={(e) => { const room = selectedFloor.rooms.find((r: any) => r.id === e.target.value); setSelectedRoom(room); setSelectedBed(null); }}
+                                                onChange={(e) => { const room = selectedFloor?.rooms.find((r) => r.id === e.target.value) ?? null; setSelectedRoom(room); setSelectedBed(null); }}
                                                 value={selectedRoom?.id || ""}>
                                                 <option value="">Select Room</option>
-                                                {selectedFloor?.rooms.map((room: any) => (<option key={room.id} value={room.id}>Room {room.number} ({room.type})</option>))}
+                                                {selectedFloor?.rooms.map((room) => (<option key={room.id} value={room.id}>Room {room.number} ({room.type})</option>))}
                                             </select>
                                         </div>
                                     </div>
@@ -313,7 +387,7 @@ export function BookingModals({
                                     <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-300">
                                         <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2"><Bed size={14} /> Available Beds in {selectedRoom.number}</h3>
                                         <div className="grid grid-cols-4 gap-3">
-                                            {selectedRoom.beds.map((bed: any) => (
+                                            {selectedRoom.beds.map((bed) => (
                                                 <button key={bed.id} disabled={bed.isOccupied} onClick={() => setSelectedBed(bed)}
                                                     className={`aspect-square rounded-2xl flex flex-col items-center justify-center gap-1 border-2 transition-all ${bed.isOccupied ? 'bg-gray-100 border-transparent text-gray-300 cursor-not-allowed' : selectedBed?.id === bed.id ? 'bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-100' : 'bg-white border-gray-100 text-gray-600 hover:border-indigo-100'}`}>
                                                     <Bed size={18} />
@@ -380,7 +454,7 @@ export function BookingModals({
                                             <select
                                                 className="w-full bg-gray-50 rounded-xl px-4 py-3 text-sm font-bold text-gray-900 border-none outline-none focus:ring-2 focus:ring-indigo-100"
                                                 onChange={(e) => {
-                                                    const floor = infrastructure.find((f) => f.id === e.target.value);
+                                                    const floor = infrastructure.find((f) => f.id === e.target.value) ?? null;
                                                     setSwapFloor(floor);
                                                     setSwapRoom(null);
                                                     setSwapBed(null);
@@ -399,14 +473,14 @@ export function BookingModals({
                                                 className="w-full bg-gray-50 rounded-xl px-4 py-3 text-sm font-bold text-gray-900 border-none outline-none focus:ring-2 focus:ring-indigo-100"
                                                 disabled={!swapFloor}
                                                 onChange={(e) => {
-                                                    const room = swapFloor.rooms.find((r: any) => r.id === e.target.value);
+                                                    const room = swapFloor?.rooms.find((r) => r.id === e.target.value) ?? null;
                                                     setSwapRoom(room);
                                                     setSwapBed(null);
                                                 }}
                                                 value={swapRoom?.id || ""}
                                             >
                                                 <option value="">Select Room</option>
-                                                {swapFloor?.rooms.map((room: any) => (
+                                                {swapFloor?.rooms.map((room) => (
                                                     <option key={room.id} value={room.id}>Room {room.number} ({room.type})</option>
                                                 ))}
                                             </select>
@@ -419,8 +493,8 @@ export function BookingModals({
                                         <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2"><Bed size={14} /> Occupied Beds in {swapRoom.number}</h3>
                                         <div className="grid grid-cols-4 gap-3">
                                             {swapRoom.beds
-                                                .filter((b: any) => b.isOccupied)
-                                                .map((bed: any) => (
+                                                .filter((b) => b.isOccupied)
+                                                .map((bed) => (
                                                     <button
                                                         key={bed.id}
                                                         onClick={() => setSwapBed(bed)}
@@ -435,7 +509,7 @@ export function BookingModals({
                                                     </button>
                                                 ))}
                                         </div>
-                                        {swapRoom.beds.filter((b: any) => b.isOccupied).length === 0 && (
+                                        {swapRoom.beds.filter((b) => b.isOccupied).length === 0 && (
                                             <div className="p-4 bg-gray-50 rounded-2xl text-center">
                                                 <p className="text-xs font-bold text-gray-400">No occupied beds in this room.</p>
                                             </div>
@@ -463,7 +537,7 @@ export function BookingModals({
     );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
     return (
         <div>
             <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3">{title}</h4>
@@ -474,7 +548,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
     );
 }
 
-function DetailRow({ icon: Icon, label, value }: { icon: any; label: string; value: string }) {
+function DetailRow({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
     return (
         <div className="flex items-center gap-3 px-4 py-3">
             <Icon size={15} className="text-gray-400 shrink-0" />

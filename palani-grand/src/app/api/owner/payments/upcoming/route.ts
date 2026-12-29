@@ -13,7 +13,7 @@ export async function GET() {
 
         const upcomingPayments = await PaymentService.getUpcomingPayments();
         return ApiResponse.success(upcomingPayments);
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error("Upcoming Payments API Error", { error });
         return ApiResponse.internalError();
     }

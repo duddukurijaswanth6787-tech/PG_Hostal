@@ -1,6 +1,25 @@
 import prisma from "@/lib/prisma";
-import { Prisma } from "@prisma/client";
+import { BookingStatus, Prisma } from "@prisma/client";
 import { getStandaloneDb, toObjectId } from "@/lib/mongodb-standalone";
+
+export interface BookingUpdateData {
+    bedId?: string | null;
+    status?: BookingStatus;
+    rentAmount?: number;
+    checkInDate?: Date | string;
+    checkOutDate?: Date | string;
+    nextDueDate?: Date | string;
+    nextPaymentAmount?: number;
+    updatedAt?: Date | string;
+}
+
+export interface BookingCreateData {
+    userId?: string;
+    bedId?: string;
+    status?: BookingStatus;
+    rentAmount?: number | null;
+    checkInDate?: Date | string | null;
+}
 
 export class BookingRepository {
     static async findById(id: string, include?: Prisma.BookingInclude, select?: Prisma.BookingSelect) {
@@ -16,7 +35,7 @@ export class BookingRepository {
     }
 
     static async getPaginatedBookings(skip: number, take: number, status?: string) {
-        const where: Prisma.BookingWhereInput = status ? { status: status as any } : {};
+        const where: Prisma.BookingWhereInput = status ? { status: status as BookingStatus } : {};
         return prisma.booking.findMany({
             where,
             skip,
@@ -77,19 +96,20 @@ export class BookingRepository {
         });
     }
 
-    static async update(id: string, data: any) {
+    static async update(id: string, data: BookingUpdateData) {
         try {
             return await prisma.booking.update({
                 where: { id },
                 data
             });
-        } catch (error: any) {
-            if (error?.code !== "P2031") {
+        } catch (error: unknown) {
+            const err = error as { code?: string };
+            if (err?.code !== "P2031") {
                 throw error;
             }
 
             const db = await getStandaloneDb();
-            const setData: any = {};
+            const setData: Record<string, unknown> = {};
 
             if (data.bedId !== undefined) setData.bedId = toObjectId(String(data.bedId));
             if (data.status !== undefined) setData.status = data.status;
@@ -120,7 +140,7 @@ export class BookingRepository {
 
     static async findByStatus(status: string) {
         return prisma.booking.findMany({
-            where: { status: status as any },
+            where: { status: status as BookingStatus },
             include: {
                 user: {
                     select: {
@@ -141,7 +161,7 @@ export class BookingRepository {
     static async findFirst(where: Prisma.BookingWhereInput) {
         return prisma.booking.findFirst({ where });
     }
-    static async createBooking(data: any) {
+    static async createBooking(data: BookingCreateData) {
         const { userId, bedId } = data || {};
 
         if (!userId || !bedId) {
@@ -189,9 +209,10 @@ export class BookingRepository {
             return await prisma.booking.create({
                 data: createData,
             });
-        } catch (error: any) {
+        } catch (error: unknown) {
             // Mongo standalone fallback: Prisma can require replica-set transactions (P2031).
-            if (error?.code !== "P2031") {
+            const err = error as { code?: string };
+            if (err?.code !== "P2031") {
                 throw error;
             }
 
@@ -216,7 +237,7 @@ export class BookingRepository {
         }
     }
 
-    static async create(data: any) {
+    static async create(data: BookingCreateData) {
         return this.createBooking(data);
     }
 }

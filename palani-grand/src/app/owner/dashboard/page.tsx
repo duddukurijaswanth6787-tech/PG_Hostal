@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { DoorOpen, Users, IndianRupee, Clock, ArrowUpRight, Loader2, ClipboardList } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import {
     LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
     BarChart, Bar
@@ -26,8 +27,32 @@ const defaultOccupancyData = [
     { name: 'Floor 4', occupied: 8, total: 16 },
 ];
 
+interface DashboardData {
+    stats?: {
+        totalRooms?: number;
+        occupiedBeds?: number;
+        vacantBeds?: number;
+        revenue?: number;
+    };
+    revenueData?: Array<{ name: string; value: number }>;
+    occupancyData?: Array<{ name: string; occupied: number; total: number }>;
+}
+
+interface ReportResponseData {
+    financials: {
+        trends: Array<{ month: string; revenue: number }>;
+    };
+    occupancy: {
+        byFloor: Array<{ name: string; total: number; occupied: number; rate: number }>;
+    };
+    demographics: {
+        gender: Array<{ name: string; value: number }>;
+        occupation: Array<{ name: string; value: number }>;
+    };
+}
+
 export default function OwnerDashboard() {
-    const [data, setData] = useState<any>(null);
+    const [data, setData] = useState<DashboardData | null>(null);
     const [loading, setLoading] = useState(true);
     const [isGenerating, setIsGenerating] = useState(false);
 
@@ -49,19 +74,19 @@ export default function OwnerDashboard() {
         setIsGenerating(true);
         try {
             const response = await axios.get("/api/owner/reports");
-            const reportData = response.data.data;
+            const reportData: ReportResponseData = response.data.data;
 
             const sheets = [
                 {
                     name: "Financials",
-                    data: reportData.financials.trends.map((t: any) => ({
+                    data: reportData.financials.trends.map((t) => ({
                         Month: t.month,
                         Revenue: t.revenue
                     }))
                 },
                 {
                     name: "Occupancy",
-                    data: reportData.occupancy.byFloor.map((f: any) => ({
+                    data: reportData.occupancy.byFloor.map((f) => ({
                         Floor: f.name,
                         Total_Beds: f.total,
                         Occupied_Beds: f.occupied,
@@ -71,12 +96,12 @@ export default function OwnerDashboard() {
                 {
                     name: "Demographics",
                     data: [
-                        ...reportData.demographics.gender.map((g: any) => ({
+                        ...reportData.demographics.gender.map((g) => ({
                             Category: "Gender",
                             Label: g.name,
                             Count: g.value
                         })),
-                        ...reportData.demographics.occupation.map((o: any) => ({
+                        ...reportData.demographics.occupation.map((o) => ({
                             Category: "Occupation",
                             Label: o.name,
                             Count: o.value
@@ -117,7 +142,7 @@ export default function OwnerDashboard() {
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div>
                     <h1 className="text-2xl font-bold text-gray-900">Dashboard Overview</h1>
-                    <p className="text-gray-400 text-sm mt-1">Welcome back, <span className="text-gray-500 font-medium">here's what's happening today.</span></p>
+                    <p className="text-gray-400 text-sm mt-1">Welcome back, <span className="text-gray-500 font-medium">here&apos;s what&apos;s happening today.</span></p>
                 </div>
                 <button
                     onClick={handleGenerateReport}
@@ -210,8 +235,20 @@ export default function OwnerDashboard() {
     );
 }
 
-function StatCard({ label, value, trend, trendColor, icon: Icon, iconColor }: any) {
-    const iconStyles: any = {
+type IconColor = "blue" | "emerald" | "amber" | "indigo" | "red";
+type TrendColor = "emerald" | "red";
+
+interface StatCardProps {
+    label: string;
+    value: string | number;
+    trend: string;
+    trendColor: TrendColor;
+    icon: LucideIcon;
+    iconColor: IconColor;
+}
+
+function StatCard({ label, value, trend, trendColor, icon: Icon, iconColor }: StatCardProps) {
+    const iconStyles: Record<IconColor, string> = {
         blue: "bg-blue-50 text-blue-600",
         emerald: "bg-emerald-50 text-emerald-600",
         amber: "bg-amber-50 text-amber-600",
@@ -219,7 +256,7 @@ function StatCard({ label, value, trend, trendColor, icon: Icon, iconColor }: an
         red: "bg-red-50 text-red-600",
     };
 
-    const trendStyles: any = {
+    const trendStyles: Record<TrendColor, string> = {
         emerald: "bg-emerald-50 text-emerald-600",
         red: "bg-red-50 text-red-500",
     };

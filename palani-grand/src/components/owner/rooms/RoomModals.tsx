@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { X, IndianRupee } from "lucide-react";
+import { X } from "lucide-react";
 import { toast } from "react-hot-toast";
 import axios from "axios";
+import type { InfrastructureFloor, InfrastructureRoom } from "./InfrastructureView";
 
 interface RoomModalsProps {
     isAddModalOpen: boolean;
@@ -12,8 +13,8 @@ interface RoomModalsProps {
     setIsAddFloorModalOpen: (open: boolean) => void;
     isEditModalOpen: boolean;
     setIsEditModalOpen: (open: boolean) => void;
-    editingRoom: any;
-    roomsData: any[];
+    editingRoom: InfrastructureRoom | null;
+    roomsData: InfrastructureFloor[];
     onSuccess: () => void;
 }
 
@@ -66,7 +67,7 @@ export function RoomModals({
             setNewFloor({ name: "", number: "" });
             setIsAddFloorModalOpen(false);
             onSuccess();
-        } catch (error) {
+        } catch {
             toast.error("Failed to add floor");
         } finally {
             setIsSubmitting(false);
@@ -81,8 +82,9 @@ export function RoomModals({
             toast.success("Room added");
             setIsAddModalOpen(false);
             onSuccess();
-        } catch (error: any) {
-            const message = error.response?.data?.message || "Failed to add room";
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { message?: string } } };
+            const message = err.response?.data?.message || "Failed to add room";
             toast.error(message);
         } finally {
             setIsSubmitting(false);
@@ -91,6 +93,7 @@ export function RoomModals({
 
     const handleEditRoom = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!editingRoom) return;
         try {
             setIsSubmitting(true);
             await axios.put("/api/owner/rooms", {
@@ -100,7 +103,7 @@ export function RoomModals({
             toast.success("Room updated");
             setIsEditModalOpen(false);
             onSuccess();
-        } catch (error) {
+        } catch {
             toast.error("Failed to update room");
         } finally {
             setIsSubmitting(false);

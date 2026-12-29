@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import {
     User, Lock, Building, Save,
-    Loader2, ShieldCheck, Mail, Phone,
-    MapPin, Globe, Palette
+    Loader2, ShieldCheck, Phone,
+    MapPin, Palette
 } from "lucide-react";
 import axios from "axios";
 import { toast } from "react-hot-toast";
@@ -79,8 +79,9 @@ export default function OwnerSettingsPage() {
             });
             toast.success("Password updated successfully!");
             setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
-        } catch (error: any) {
-            toast.error(error.response?.data?.error || "Failed to update password");
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string } } };
+            toast.error(err.response?.data?.error || "Failed to update password");
         } finally {
             setSaving(false);
         }
@@ -287,7 +288,7 @@ export default function OwnerSettingsPage() {
                             </div>
                             <div>
                                 <h4 className="font-bold text-gray-900">Advanced Customization Coming Soon</h4>
-                                <p className="text-xs text-gray-400 max-w-xs mx-auto mt-1">Soon you'll be able to change themes, upload logos, and customize automated messages.</p>
+                                <p className="text-xs text-gray-400 max-w-xs mx-auto mt-1">Soon you&apos;ll be able to change themes, upload logos, and customize automated messages.</p>
                             </div>
                             <button disabled className="px-6 py-2 bg-white border border-gray-200 rounded-xl text-[11px] font-bold text-gray-400 uppercase tracking-widest cursor-not-allowed">
                                 Unlock Beta
@@ -299,11 +300,3 @@ export default function OwnerSettingsPage() {
         </div>
     );
 }
-
-const animPulse = `
-    @keyframes pulse {
-        0%, 100% { opacity: 1; }
-        50% { opacity: 0.5; }
-    }
-    .anim-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
-`;

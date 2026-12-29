@@ -2,7 +2,7 @@ import prisma from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 
 export class AuditRepository {
-    static async create(data: any) {
+    static async create(data: Prisma.AuditLogUncheckedCreateInput) {
         return prisma.auditLog.create({ 
             data: {
                 action: data.action,

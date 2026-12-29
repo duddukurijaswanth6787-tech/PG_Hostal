@@ -24,11 +24,12 @@ export async function POST(req: Request) {
             undefined,
             201
         );
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error("Signup API Error", { error });
 
-        if (error.message === "User already exists") {
-            return ApiResponse.error(error.message, 400);
+        const err = error as { message?: string };
+        if (err?.message === "User already exists") {
+            return ApiResponse.error(err.message, 400);
         }
 
         return ApiResponse.internalError();

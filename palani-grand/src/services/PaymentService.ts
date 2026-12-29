@@ -4,6 +4,8 @@ import { PaymentStatus } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { addMonths } from "date-fns";
 import { NotificationRepository } from "@/repositories/NotificationRepository";
+import { BookingRepository } from "@/repositories/BookingRepository";
+import crypto from "crypto";
 
 export class PaymentService {
     static async finalizeBookingIfInitialPaymentComplete(bookingId: string) {
@@ -27,7 +29,6 @@ export class PaymentService {
         const hasCashPendingApproval = payments.some((p) => p.status === "CASH_REQUESTED");
 
         if (totalSuccess >= requiredInitialAmount && !hasCashPendingApproval) {
-            const { BookingRepository } = require("@/repositories/BookingRepository");
             const nextDueDate = addMonths(new Date(), 1);
             await BookingRepository.update(booking.id, {
                 status: "CONFIRMED",
@@ -79,6 +80,8 @@ export class PaymentService {
             const payment = await PaymentRepository.findById(paymentId);
             if (!payment) throw new Error("Payment not found");
 
+            const bookingId = (payment as { bookingId: string }).bookingId;
+
             if (!onlineAmount || onlineAmount === 0) {
                 // Full cash: just update the existing payment record
                 const updated = await PaymentRepository.update(paymentId, {
@@ -94,7 +97,7 @@ export class PaymentService {
                     owners.map((owner) =>
                         NotificationRepository.create(
                             owner.id,
-                            `New cash payment approval request for booking ${updated.bookingId}.`
+                            `New cash payment approval request for booking ${updated?.bookingId || bookingId}.`
                         )
                     )
                 );
@@ -110,7 +113,7 @@ export class PaymentService {
 
                 // 2. Create a new payment record for the online portion
                 const onlinePayment = await PaymentRepository.create({
-                    bookingId: (payment as any).bookingId,
+                    bookingId,
                     amount: onlineAmount,
                     status: "PENDING",
                     method: "RAZORPAY",
@@ -123,7 +126,7 @@ export class PaymentService {
                     owners.map((owner) =>
                         NotificationRepository.create(
                             owner.id,
-                            `New split cash payment approval request for booking ${(payment as any).bookingId}.`
+                            `New split cash payment approval request for booking ${bookingId}.`
                         )
                     )
                 );
@@ -140,7 +143,7 @@ export class PaymentService {
             logger.info("Verifying Razorpay payment", { orderId, paymentId });
 
             const secret = process.env.RAZORPAY_KEY_SECRET!;
-            const generatedSignature = require("crypto")
+            const generatedSignature = crypto
                 .createHmac("sha256", secret)
                 .update(orderId + "|" + paymentId)
                 .digest("hex");
@@ -165,7 +168,6 @@ export class PaymentService {
 
     static async getUpcomingPayments() {
         try {
-            const { BookingRepository } = require("@/repositories/BookingRepository");
             const bookings = await BookingRepository.findByStatus("CONFIRMED");
 
             const upcomingPayments = [];
@@ -194,9 +196,9 @@ export class PaymentService {
 
                     upcomingPayments.push({
                         bookingId: booking.id,
-                        customerName: (booking as any).user?.profile?.fullName || (booking as any).user?.name || "Customer",
-                        roomNumber: (booking as any).bed?.room?.number || "N/A",
-                        bedNumber: (booking as any).bed?.number || "N/A",
+                        customerName: booking.user?.profile?.fullName || booking.user?.name || "Customer",
+                        roomNumber: booking.bed?.room?.number || "N/A",
+                        bedNumber: booking.bed?.number || "N/A",
                         amountDue: rentAmount,
                         dueDate: nextDueDate.toISOString(),
                         daysRemaining: diffDays,
@@ -224,7 +226,7 @@ export class PaymentService {
                 updatedAt: new Date()
             });
 
-            if (updatedPayment.bookingId) {
+            if (updatedPayment?.bookingId) {
                 await this.finalizeBookingIfInitialPaymentComplete(updatedPayment.bookingId);
             }
 
@@ -273,7 +275,7 @@ export class PaymentService {
             });
 
             if (activeBooking) {
-                let pendingPayment = await prisma.payment.findFirst({
+                let pendingPayment: { id: string; amount: number } | null = await prisma.payment.findFirst({
                     where: { bookingId: activeBooking.id, status: "PENDING" },
                     orderBy: { createdAt: "desc" }
                 });
@@ -341,12 +343,16 @@ export class PaymentService {
             const cycleEndDate = cycleStartDate ? addMonths(cycleStartDate, 1) : null;
 
             // Fallbacks so customer page always shows next fee details
+            const latestBookingWithNext = latestBooking as (typeof latestBooking & {
+                nextPaymentAmount?: number | null;
+                nextDueDate?: Date | null;
+            }) | null;
             const resolvedNextPaymentAmount =
-                (latestBooking as any)?.nextPaymentAmount ??
-                (latestBooking as any)?.rentAmount ??
+                latestBookingWithNext?.nextPaymentAmount ??
+                latestBookingWithNext?.rentAmount ??
                 null;
             const resolvedNextDueDate =
-                (latestBooking as any)?.nextDueDate ??
+                latestBookingWithNext?.nextDueDate ??
                 cycleEndDate ??
                 null;
 
@@ -368,7 +374,6 @@ export class PaymentService {
 
     static async initiatePhonePePayment(amount: number, bookingId: string, userId: string, mobile?: string) {
         try {
-            const crypto = require("crypto");
             const MERCHANT_ID = process.env.PHONEPE_MERCHANT_ID || "PGTESTPAYUAT";
             const SALT_KEY = process.env.PHONEPE_SALT_KEY || "099eb0cd-02cf-4e2a-8aca-3e6c6aff0399";
             const SALT_INDEX = 1;
@@ -422,7 +427,6 @@ export class PaymentService {
 
     static async generatePayUHash(data: { txnid: string, amount: string, productinfo: string, firstname: string, email: string }) {
         try {
-            const crypto = require("crypto");
             const key = process.env.PAYU_MERCHANT_KEY || "3JBusu";
             const salt = process.env.PAYU_MERCHANT_SALT || "z6VXbpBX6pwAF7PK4GIbUU8cH94d8Lgg";
 
@@ -436,7 +440,6 @@ export class PaymentService {
 
     static async validatePhonePePayment(merchantTransactionId: string) {
         try {
-            const crypto = require("crypto");
             const MERCHANT_ID = process.env.PHONEPE_MERCHANT_ID || "PGTESTPAYUAT";
             const SALT_KEY = process.env.PHONEPE_SALT_KEY || "099eb0cd-02cf-4e2a-8aca-3e6c6aff0399";
             const SALT_INDEX = 1;

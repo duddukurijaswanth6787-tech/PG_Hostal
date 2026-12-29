@@ -4,15 +4,53 @@ import { useEffect, useState } from "react";
 import {
     BarChart3, TrendingUp, Users, Bed,
     MessageSquare, Download, Loader2,
-    ArrowUpRight, ArrowDownRight, PieChart as PieIcon,
-    Calendar, Filter
+    ArrowUpRight, PieChart as PieIcon,
+    Calendar
 } from "lucide-react";
 import axios from "axios";
 import { toast } from "react-hot-toast";
 import { exportToExcel } from "@/lib/export";
 
+interface RevenueTrend {
+    month: string;
+    revenue: number;
+}
+
+interface FloorOccupancy {
+    name: string;
+    total: number;
+    occupied: number;
+    rate: number;
+}
+
+interface DemographicItem {
+    name: string;
+    value: number;
+}
+
+interface ReportsData {
+    financials: {
+        totalRevenue: number;
+        trends: RevenueTrend[];
+    };
+    occupancy: {
+        rate: number;
+        occupied: number;
+        total: number;
+        byFloor: FloorOccupancy[];
+    };
+    service: {
+        resolutionRate: number;
+        resolvedComplaints: number;
+    };
+    demographics: {
+        gender: DemographicItem[];
+        occupation: DemographicItem[];
+    };
+}
+
 export default function OwnerReportsPage() {
-    const [data, setData] = useState<any>(null);
+    const [data, setData] = useState<ReportsData | null>(null);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -38,14 +76,14 @@ export default function OwnerReportsPage() {
             const sheets = [
                 {
                     name: "Financials",
-                    data: data.financials.trends.map((t: any) => ({
+                    data: data.financials.trends.map((t) => ({
                         Month: t.month,
                         Revenue: t.revenue
                     }))
                 },
                 {
                     name: "Occupancy",
-                    data: data.occupancy.byFloor.map((f: any) => ({
+                    data: data.occupancy.byFloor.map((f) => ({
                         Floor: f.name,
                         Total_Beds: f.total,
                         Occupied_Beds: f.occupied,
@@ -55,12 +93,12 @@ export default function OwnerReportsPage() {
                 {
                     name: "Demographics",
                     data: [
-                        ...data.demographics.gender.map((g: any) => ({
+                        ...data.demographics.gender.map((g) => ({
                             Category: "Gender",
                             Label: g.name,
                             Count: g.value
                         })),
-                        ...data.demographics.occupation.map((o: any) => ({
+                        ...data.demographics.occupation.map((o) => ({
                             Category: "Occupation",
                             Label: o.name,
                             Count: o.value
@@ -77,7 +115,7 @@ export default function OwnerReportsPage() {
         }
     };
 
-    if (loading) {
+    if (loading || !data) {
         return (
             <div className="flex flex-col items-center justify-center h-[60vh]">
                 <Loader2 size={40} className="animate-spin text-blue-600 mb-4" />
@@ -149,8 +187,8 @@ export default function OwnerReportsPage() {
                     </div>
 
                     <div className="h-64 flex items-end justify-between gap-4 px-2">
-                        {data.financials.trends.map((trend: any, idx: number) => {
-                            const maxRev = Math.max(...data.financials.trends.map((t: any) => t.revenue), 1);
+                        {data.financials.trends.map((trend, idx: number) => {
+                            const maxRev = Math.max(...data.financials.trends.map((t) => t.revenue), 1);
                             const height = Math.max((trend.revenue / maxRev) * 100, 5); // min 5% height
                             return (
                                 <div key={idx} className="flex-1 flex flex-col items-center group relative">
@@ -175,7 +213,7 @@ export default function OwnerReportsPage() {
                 <div className="lg:col-span-4 bg-white rounded-[2.5rem] border border-gray-100 shadow-sm p-8 flex flex-col">
                     <h3 className="text-lg font-bold text-gray-900 mb-6">Floor Occupancy</h3>
                     <div className="space-y-6 flex-1">
-                        {data.occupancy.byFloor.map((floor: any, idx: number) => (
+                        {data.occupancy.byFloor.map((floor, idx: number) => (
                             <div key={idx} className="space-y-2">
                                 <div className="flex justify-between items-center text-xs font-bold uppercase tracking-tight">
                                     <span className="text-gray-900">{floor.name}</span>
@@ -200,7 +238,7 @@ export default function OwnerReportsPage() {
                             </div>
                             <div>
                                 <p className="text-[11px] font-bold text-blue-800 uppercase leading-none mb-1">Growth Tip</p>
-                                <p className="text-[10px] text-blue-600 font-medium leading-tight">Floor 2 has {data.occupancy.byFloor.find((f: any) => f.name === 'Floor 2')?.total - data.occupancy.byFloor.find((f: any) => f.name === 'Floor 2')?.occupied || 2} vacancies. Post ads to fill them!</p>
+                                <p className="text-[10px] text-blue-600 font-medium leading-tight">Floor 2 has {(() => { const f2 = data.occupancy.byFloor.find((f) => f.name === 'Floor 2'); return (f2 ? f2.total - f2.occupied : 0) || 2; })()} vacancies. Post ads to fill them!</p>
                             </div>
                         </div>
                     </div>
@@ -217,12 +255,12 @@ export default function OwnerReportsPage() {
                         <h3 className="text-lg font-bold text-gray-900">Gender Distribution</h3>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
-                        {data.demographics.gender.map((item: any, idx: number) => (
+                        {data.demographics.gender.map((item, idx: number) => (
                             <div key={idx} className="p-6 bg-gray-50 rounded-[2rem] border border-white shadow-sm flex flex-col items-center text-center">
                                 <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">{item.name}</p>
                                 <span className="text-3xl font-black text-gray-900">{item.value}</span>
                                 <div className="mt-2 text-[10px] font-bold px-2 py-0.5 bg-white border border-gray-100 rounded-lg text-gray-500">
-                                    {Math.round((item.value / data.occupancy.occupied) * 100) || 0}%
+                                    {data.occupancy.occupied > 0 ? Math.round((item.value / data.occupancy.occupied) * 100) : 0}%
                                 </div>
                             </div>
                         ))}
@@ -237,7 +275,7 @@ export default function OwnerReportsPage() {
                         <h3 className="text-lg font-bold text-gray-900">Top Occupations</h3>
                     </div>
                     <div className="space-y-4">
-                        {data.demographics.occupation.map((item: any, idx: number) => (
+                        {data.demographics.occupation.map((item, idx: number) => (
                             <div key={idx} className="flex items-center justify-between p-4 px-6 bg-gray-50 rounded-2xl border border-white shadow-sm transition-all hover:translate-x-1">
                                 <div className="flex items-center gap-3">
                                     <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center text-xs font-bold text-gray-400 border border-gray-100">
@@ -256,11 +294,3 @@ export default function OwnerReportsPage() {
         </div>
     );
 }
-
-const animPulse = `
-    @keyframes pulse {
-        0%, 100% { opacity: 1; }
-        50% { opacity: 0.5; }
-    }
-    .anim-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
-`;

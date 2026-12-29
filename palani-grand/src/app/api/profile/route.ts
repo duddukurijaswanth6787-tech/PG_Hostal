@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { isValidObjectId } from "@/lib/validation";
+import { UserRepository } from "@/repositories/UserRepository";
 
 export async function GET() {
     try {
@@ -35,7 +36,7 @@ export async function PUT(req: Request) {
 
         // Remove fields that shouldn't be updated by user directly if any
         // For now allowing update of most profile fields
-        const { fullName, email, ...profileFields } = body;
+        const { fullName, ...profileFields } = body;
 
         // Create update object with explicit mapping
         const profileData = {
@@ -55,7 +56,6 @@ export async function PUT(req: Request) {
             emergencyContactNumber: profileFields.emergencyContactNumber || "Not Provided",
         };
 
-        const { UserRepository } = require("@/repositories/UserRepository");
         const updatedProfile = await UserRepository.upsertProfile(session.user.id, profileData);
 
         // Also update User name if changed

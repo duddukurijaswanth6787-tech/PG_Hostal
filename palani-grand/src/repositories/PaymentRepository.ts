@@ -2,6 +2,17 @@ import prisma from "@/lib/prisma";
 import { Prisma, PaymentStatus } from "@prisma/client";
 import { getStandaloneDb, toObjectId } from "@/lib/mongodb-standalone";
 
+export interface PaymentCreateData {
+    bookingId: string;
+    amount: number;
+    status?: PaymentStatus;
+    method: string;
+    transactionId?: string | null;
+    razorpayOrderId?: string | null;
+    createdAt?: Date | string;
+    updatedAt?: Date | string;
+}
+
 export class PaymentRepository {
     static async findById(id: string, select?: Prisma.PaymentSelect) {
         return prisma.payment.findUnique({
@@ -78,7 +89,7 @@ export class PaymentRepository {
         });
     }
 
-    static async create(data: any) {
+    static async create(data: PaymentCreateData) {
         const createData = {
             bookingId: String(data.bookingId),
             amount: Number(data.amount),
@@ -92,8 +103,9 @@ export class PaymentRepository {
             return await prisma.payment.create({
                 data: createData
             });
-        } catch (error: any) {
-            if (error?.code !== "P2031") {
+        } catch (error: unknown) {
+            const err = error as { code?: string };
+            if (err?.code !== "P2031") {
                 throw error;
             }
 
@@ -125,20 +137,22 @@ export class PaymentRepository {
                 where: { id },
                 data
             });
-        } catch (error: any) {
-            if (error?.code !== "P2031") {
+        } catch (error: unknown) {
+            const err = error as { code?: string };
+            if (err?.code !== "P2031") {
                 throw error;
             }
 
             const db = await getStandaloneDb();
-            const setData: any = {};
+            const setData: Record<string, unknown> = {};
+            const scalarData = data as Prisma.PaymentUncheckedUpdateInput;
 
-            if ((data as any).amount !== undefined) setData.amount = Number((data as any).amount);
-            if ((data as any).status !== undefined) setData.status = (data as any).status;
-            if ((data as any).method !== undefined) setData.method = (data as any).method;
-            if ((data as any).transactionId !== undefined) setData.transactionId = (data as any).transactionId;
-            if ((data as any).razorpayOrderId !== undefined) setData.razorpayOrderId = (data as any).razorpayOrderId;
-            if ((data as any).razorpayPaymentId !== undefined) setData.razorpayPaymentId = (data as any).razorpayPaymentId;
+            if (scalarData.amount !== undefined) setData.amount = Number(scalarData.amount);
+            if (scalarData.status !== undefined) setData.status = scalarData.status;
+            if (scalarData.method !== undefined) setData.method = scalarData.method;
+            if (scalarData.transactionId !== undefined) setData.transactionId = scalarData.transactionId;
+            if (scalarData.razorpayOrderId !== undefined) setData.razorpayOrderId = scalarData.razorpayOrderId;
+            if (scalarData.razorpayPaymentId !== undefined) setData.razorpayPaymentId = scalarData.razorpayPaymentId;
             setData.updatedAt = new Date();
 
             await db.collection("Payment").updateOne(

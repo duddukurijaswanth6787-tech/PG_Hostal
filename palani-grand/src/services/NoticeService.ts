@@ -2,6 +2,7 @@ import { NoticeRepository } from "@/repositories/NoticeRepository";
 import logger from "@/lib/logger";
 import { ComplaintRepository } from "@/repositories/ComplaintRepository";
 import { BookingRepository } from "@/repositories/BookingRepository";
+import { AuditService } from "@/services/AuditService";
 
 export class NoticeService {
     static async getDashboardFeed() {
@@ -13,7 +14,7 @@ export class NoticeService {
             ]);
 
             const activity = [
-                ...(complaints as any[]).map(c => ({
+                ...complaints.map(c => ({
                     id: c.id,
                     type: "COMPLAINT",
                     title: c.title,
@@ -21,7 +22,7 @@ export class NoticeService {
                     status: c.status,
                     createdAt: c.createdAt
                 })),
-                ...(bookings as any[]).map(b => ({
+                ...bookings.map(b => ({
                     id: b.id,
                     type: "BOOKING",
                     title: `New Booking Request`,
@@ -38,10 +39,9 @@ export class NoticeService {
         }
     }
 
-    static async createNotice(data: any, userId: string) {
+    static async createNotice(data: { title: string; content: string; type?: string }, userId: string) {
         try {
             const notice = await NoticeRepository.create(data);
-            const { AuditService } = require("./AuditService");
             await AuditService.logAction({
                 action: `NOTICE_CREATED_${data.type || "INFO"}`,
                 details: `Announcement created: ${data.title}`,

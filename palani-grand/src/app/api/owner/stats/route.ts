@@ -4,7 +4,7 @@ import { DashboardService } from "@/services/DashboardService";
 import { ApiResponse } from "@/lib/api-response";
 import logger from "@/lib/logger";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export async function GET() {
     try {
@@ -21,7 +21,7 @@ export async function GET() {
         const data = await DashboardService.getStats();
 
         return ApiResponse.success(data, "Statistics fetched successfully");
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error("Dashboard Stats API Error", { error });
         return ApiResponse.internalError();
     }

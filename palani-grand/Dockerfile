@@ -1,10 +1,13 @@
-FROM node:18-alpine
+FROM node:20-alpine
 
 WORKDIR /app
 
-# Install dependencies first (better caching)
+# Install OpenSSL required by Prisma on Alpine
+RUN apk add --no-cache openssl
+
+# Install dependencies first (better layer caching)
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 
 # Copy source and prisma schema
 COPY . .
@@ -13,9 +16,9 @@ COPY . .
 RUN npx prisma generate
 RUN npm run build
 
-EXPOSE 3000
+ENV NODE_ENV=production
+ENV PORT=4321
 
-# Use production environment
-ENV NODE_ENV production
+EXPOSE 4321
 
 CMD ["npm", "start"]
