@@ -1,11 +1,11 @@
 import { z } from "zod";
 
 /**
- * Checks if a string is a valid MongoDB ObjectId (24-character hex string).
+ * Checks if a string is a valid record ID (CUID, UUID, or 24-char hex).
  */
 export function isValidObjectId(id: string | undefined | null): boolean {
     if (!id) return false;
-    return /^[0-9a-fA-F]{24}$/.test(id);
+    return /^[a-zA-Z0-9_-]{8,64}$/.test(id);
 }
 
 /**

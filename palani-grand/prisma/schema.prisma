@@ -6,7 +6,7 @@ generator client {
 }
 
 datasource db {
-  provider = "mongodb"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -44,14 +44,14 @@ enum RoomType {
 }
 
 model User {
-  id            String    @id @default(auto()) @map("_id") @db.ObjectId
+  id            String     @id @default(cuid())
   name          String?
-  email         String?   @unique
+  email         String?    @unique
   password      String?
   image         String?
-  role          Role      @default(CUSTOMER)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  role          Role       @default(CUSTOMER)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
   profile       Profile?
   bookings      Booking[]
   complaints    Complaint[]
@@ -59,36 +59,36 @@ model User {
 }
 
 model Profile {
-  id                  String    @id @default(auto()) @map("_id") @db.ObjectId
-  userId              String    @unique @db.ObjectId
-  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  fullName            String
-  dob                 DateTime
-  gender              String
-  mobileNumber        String
-  alternateNumber     String?
-  permanentAddress    String
-  idType              String
-  idNumber            String
-  emergencyContactName String
+  id                     String   @id @default(cuid())
+  userId                 String   @unique
+  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName               String
+  dob                    DateTime
+  gender                 String
+  mobileNumber           String
+  alternateNumber        String?
+  permanentAddress       String
+  idType                 String
+  idNumber               String
+  emergencyContactName   String
   emergencyContactNumber String
-  occupation          String
-  collegeOrCompany    String
-  roleOrCourse        String
-  workAddress         String
+  occupation             String
+  collegeOrCompany       String
+  roleOrCourse           String
+  workAddress            String
 }
 
 model Floor {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  number      Int      @unique // 0 for pent house, 1-5 for floors
-  name        String   // Floor 1, Floor 2, Penthouse
-  rooms       Room[]
+  id     String @id @default(cuid())
+  number Int    @unique // 0 for pent house, 1-5 for floors
+  name   String // Floor 1, Floor 2, Penthouse
+  rooms  Room[]
 }
 
 model Room {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  id          String   @id @default(cuid())
   number      String   @unique // e.g., 101, 102
-  floorId     String   @db.ObjectId
+  floorId     String
   floor       Floor    @relation(fields: [floorId], references: [id])
   type        RoomType @default(NON_AC)
   sharing     Int      // 2, 3, 4, 5
@@ -97,29 +97,29 @@ model Room {
 }
 
 model Bed {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  number      String   // Room-Bed number, e.g., 101-A
-  roomId      String   @db.ObjectId
-  room        Room     @relation(fields: [roomId], references: [id])
-  isOccupied  Boolean  @default(false)
-  bookings    Booking[] @relation("ActiveBed")
+  id         String    @id @default(cuid())
+  number     String    // Room-Bed number, e.g., 101-A
+  roomId     String
+  room       Room      @relation(fields: [roomId], references: [id])
+  isOccupied Boolean   @default(false)
+  bookings   Booking[] @relation("ActiveBed")
 }
 
 model Booking {
-  id              String         @id @default(auto()) @map("_id") @db.ObjectId
-  userId          String         @db.ObjectId
-  user            User           @relation(fields: [userId], references: [id])
-  bedId           String?        @db.ObjectId
-  bed             Bed?           @relation("ActiveBed", fields: [bedId], references: [id])
-  status          BookingStatus  @default(PENDING)
-  rentAmount      Float
-  nextDueDate     DateTime?
+  id                String        @id @default(cuid())
+  userId            String
+  user              User          @relation(fields: [userId], references: [id])
+  bedId             String?
+  bed               Bed?          @relation("ActiveBed", fields: [bedId], references: [id])
+  status            BookingStatus @default(PENDING)
+  rentAmount        Float
+  nextDueDate       DateTime?
   nextPaymentAmount Float?
-  checkInDate     DateTime       @default(now())
-  checkOutDate    DateTime?
-  payments        Payment[]
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  checkInDate       DateTime      @default(now())
+  checkOutDate      DateTime?
+  payments          Payment[]
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   @@index([userId])
   @@index([bedId])
@@ -128,8 +128,8 @@ model Booking {
 }
 
 model Payment {
-  id                String        @id @default(auto()) @map("_id") @db.ObjectId
-  bookingId         String        @db.ObjectId
+  id                String        @id @default(cuid())
+  bookingId         String
   booking           Booking       @relation(fields: [bookingId], references: [id])
   amount            Float
   status            PaymentStatus @default(PENDING)
@@ -146,15 +146,16 @@ model Payment {
   @@index([status])
   @@index([createdAt])
 }
+
 model AuditLog {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  action      String   // e.g., "BOOKING_APPROVED", "PAYMENT_RECEIVED", "COMPLAINT_RESOLVED"
-  details     String   // JSON string or descriptive text
-  entityType  String   // "BOOKING", "PAYMENT", "COMPLAINT", "NOTICE", "USER"
-  entityId    String?  @db.ObjectId
-  userId      String?  @db.ObjectId // Who performed the action
-  user        User?    @relation("UserActions", fields: [userId], references: [id])
-  createdAt   DateTime @default(now())
+  id         String   @id @default(cuid())
+  action     String   // e.g., "BOOKING_APPROVED", "PAYMENT_RECEIVED", "COMPLAINT_RESOLVED"
+  details    String   // JSON string or descriptive text
+  entityType String   // "BOOKING", "PAYMENT", "COMPLAINT", "NOTICE", "USER"
+  entityId   String?
+  userId     String?  // Who performed the action
+  user       User?    @relation("UserActions", fields: [userId], references: [id])
+  createdAt  DateTime @default(now())
 
   @@index([userId])
   @@index([action])
@@ -162,16 +163,16 @@ model AuditLog {
 }
 
 model Notification {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
-  userId    String   @db.ObjectId
+  id        String   @id @default(cuid())
+  userId    String
   message   String
   isRead    Boolean  @default(false)
   createdAt DateTime @default(now())
 }
 
 model Complaint {
-  id          String          @id @default(auto()) @map("_id") @db.ObjectId
-  userId      String          @db.ObjectId
+  id          String          @id @default(cuid())
+  userId      String
   user        User            @relation(fields: [userId], references: [id])
   category    String          // Maintenance, Cleaning, Noise, etc.
   title       String
@@ -185,11 +186,10 @@ model Complaint {
 }
 
 model Notice {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  id        String   @id @default(cuid())
   title     String
   content   String
   type      String   @default("INFO") // INFO, ALERT
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
-

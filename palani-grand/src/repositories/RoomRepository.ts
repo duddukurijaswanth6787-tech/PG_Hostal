@@ -1,6 +1,5 @@
 import prisma from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
-import { getStandaloneDb, toObjectId } from "@/lib/mongodb-standalone";
 
 export class RoomRepository {
     static async findById(id: string, select?: Prisma.RoomSelect) {
@@ -81,24 +80,9 @@ export class RoomRepository {
     }
 
     static async updateBedStatus(bedId: string, isOccupied: boolean) {
-        try {
-            return await prisma.bed.update({
-                where: { id: bedId },
-                data: { isOccupied }
-            });
-        } catch (error: unknown) {
-            const err = error as { code?: string };
-            if (err?.code !== "P2031") {
-                throw error;
-            }
-
-            const db = await getStandaloneDb();
-            await db.collection("Bed").updateOne(
-                { _id: toObjectId(String(bedId)) },
-                { $set: { isOccupied, updatedAt: new Date() } }
-            );
-
-            return prisma.bed.findUnique({ where: { id: bedId } });
-        }
+        return prisma.bed.update({
+            where: { id: bedId },
+            data: { isOccupied }
+        });
     }
 }

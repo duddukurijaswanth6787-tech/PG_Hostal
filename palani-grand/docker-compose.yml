@@ -1,27 +1,21 @@
 services:
-  mongo:
-    image: mongo:7
-    container_name: palani-grand-mongo
+  postgres:
+    image: postgres:16-alpine
+    container_name: palani-grand-postgres
     restart: unless-stopped
-    command: ["--replSet", "rs0", "--bind_ip_all"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgrespassword
+      POSTGRES_DB: palani_grand
     ports:
-      - "27017:27017"
+      - "5432:5432"
     volumes:
-      - mongo_data:/data/db
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: >
-        mongosh --quiet --eval "
-          try {
-            if (rs.status().ok === 1) { quit(0); }
-          } catch (e) {
-            rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] });
-          }
-          quit(rs.status().ok === 1 ? 0 : 1);
-        "
-      interval: 10s
+      test: ["CMD-SHELL", "pg_isready -U postgres -d palani_grand"]
+      interval: 5s
       timeout: 5s
       retries: 10
-      start_period: 10s
 
   app:
     build:
@@ -36,10 +30,10 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=4321
-      - DATABASE_URL=mongodb://mongo:27017/palani_grand?replicaSet=rs0
+      - DATABASE_URL=postgresql://postgres:postgrespassword@postgres:5432/palani_grand
     depends_on:
-      mongo:
+      postgres:
         condition: service_healthy
 
 volumes:
-  mongo_data:
+  postgres_data:

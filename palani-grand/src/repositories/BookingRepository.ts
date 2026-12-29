@@ -1,6 +1,5 @@
 import prisma from "@/lib/prisma";
 import { BookingStatus, Prisma } from "@prisma/client";
-import { getStandaloneDb, toObjectId } from "@/lib/mongodb-standalone";
 
 export interface BookingUpdateData {
     bedId?: string | null;
@@ -97,38 +96,10 @@ export class BookingRepository {
     }
 
     static async update(id: string, data: BookingUpdateData) {
-        try {
-            return await prisma.booking.update({
-                where: { id },
-                data
-            });
-        } catch (error: unknown) {
-            const err = error as { code?: string };
-            if (err?.code !== "P2031") {
-                throw error;
-            }
-
-            const db = await getStandaloneDb();
-            const setData: Record<string, unknown> = {};
-
-            if (data.bedId !== undefined) setData.bedId = toObjectId(String(data.bedId));
-            if (data.status !== undefined) setData.status = data.status;
-            if (data.rentAmount !== undefined) setData.rentAmount = Number(data.rentAmount);
-            if (data.checkInDate !== undefined) setData.checkInDate = new Date(data.checkInDate);
-            if (data.checkOutDate !== undefined) setData.checkOutDate = new Date(data.checkOutDate);
-            if (data.nextDueDate !== undefined) setData.nextDueDate = new Date(data.nextDueDate);
-            if (data.nextPaymentAmount !== undefined) setData.nextPaymentAmount = Number(data.nextPaymentAmount);
-            setData.updatedAt = data.updatedAt ? new Date(data.updatedAt) : new Date();
-
-            await db.collection("Booking").updateOne(
-                { _id: toObjectId(String(id)) },
-                { $set: setData }
-            );
-
-            return prisma.booking.findUnique({
-                where: { id }
-            });
-        }
+        return prisma.booking.update({
+            where: { id },
+            data
+        });
     }
 
     static async getCustomerPayments(bookingId: string) {
@@ -205,36 +176,9 @@ export class BookingRepository {
             checkInDate,
         };
 
-        try {
-            return await prisma.booking.create({
-                data: createData,
-            });
-        } catch (error: unknown) {
-            // Mongo standalone fallback: Prisma can require replica-set transactions (P2031).
-            const err = error as { code?: string };
-            if (err?.code !== "P2031") {
-                throw error;
-            }
-
-            const db = await getStandaloneDb();
-            const now = new Date();
-            const result = await db.collection("Booking").insertOne({
-                userId: toObjectId(createData.userId),
-                bedId: toObjectId(createData.bedId),
-                status: createData.status,
-                rentAmount: createData.rentAmount,
-                checkInDate: createData.checkInDate,
-                createdAt: now,
-                updatedAt: now,
-            });
-
-            return {
-                id: result.insertedId.toString(),
-                ...createData,
-                createdAt: now,
-                updatedAt: now,
-            };
-        }
+        return prisma.booking.create({
+            data: createData,
+        });
     }
 
     static async create(data: BookingCreateData) {

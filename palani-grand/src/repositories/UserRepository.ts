@@ -1,6 +1,5 @@
 import prisma from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
-import { getStandaloneDb, toObjectId } from "@/lib/mongodb-standalone";
 
 export class UserRepository {
     static async findById(id: string, select?: Prisma.UserSelect) {
@@ -109,22 +108,14 @@ export class UserRepository {
         });
     }
 
-    static async upsertProfile(userId: string, data: Record<string, unknown>) {
-        // Mongo standalone-safe upsert to avoid Prisma transaction requirement (P2031)
-        const db = await getStandaloneDb();
-        const userObjectId = toObjectId(userId);
-
-        await db.collection("Profile").updateOne(
-            { userId: userObjectId },
-            {
-                $set: {
-                    ...data,
-                    userId: userObjectId,
-                },
+    static async upsertProfile(userId: string, data: Prisma.ProfileUncheckedCreateWithoutUserInput) {
+        return prisma.profile.upsert({
+            where: { userId },
+            update: data,
+            create: {
+                userId,
+                ...data,
             },
-            { upsert: true }
-        );
-
-        return prisma.profile.findUnique({ where: { userId } });
+        });
     }
 }

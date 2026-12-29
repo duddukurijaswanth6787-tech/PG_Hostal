@@ -1,6 +1,5 @@
 import prisma from "@/lib/prisma";
 import { Prisma, PaymentStatus } from "@prisma/client";
-import { getStandaloneDb, toObjectId } from "@/lib/mongodb-standalone";
 
 export interface PaymentCreateData {
     bookingId: string;
@@ -99,70 +98,15 @@ export class PaymentRepository {
             razorpayOrderId: data.razorpayOrderId,
         };
 
-        try {
-            return await prisma.payment.create({
-                data: createData
-            });
-        } catch (error: unknown) {
-            const err = error as { code?: string };
-            if (err?.code !== "P2031") {
-                throw error;
-            }
-
-            const db = await getStandaloneDb();
-            const now = new Date();
-            const result = await db.collection("Payment").insertOne({
-                bookingId: toObjectId(createData.bookingId),
-                amount: createData.amount,
-                status: createData.status,
-                method: createData.method,
-                transactionId: createData.transactionId || null,
-                razorpayOrderId: createData.razorpayOrderId || null,
-                createdAt: now,
-                updatedAt: now,
-            });
-
-            return {
-                id: result.insertedId.toString(),
-                ...createData,
-                createdAt: now,
-                updatedAt: now,
-            };
-        }
+        return prisma.payment.create({
+            data: createData
+        });
     }
 
     static async update(id: string, data: Prisma.PaymentUpdateInput) {
-        try {
-            return await prisma.payment.update({
-                where: { id },
-                data
-            });
-        } catch (error: unknown) {
-            const err = error as { code?: string };
-            if (err?.code !== "P2031") {
-                throw error;
-            }
-
-            const db = await getStandaloneDb();
-            const setData: Record<string, unknown> = {};
-            const scalarData = data as Prisma.PaymentUncheckedUpdateInput;
-
-            if (scalarData.amount !== undefined) setData.amount = Number(scalarData.amount);
-            if (scalarData.status !== undefined) setData.status = scalarData.status;
-            if (scalarData.method !== undefined) setData.method = scalarData.method;
-            if (scalarData.transactionId !== undefined) setData.transactionId = scalarData.transactionId;
-            if (scalarData.razorpayOrderId !== undefined) setData.razorpayOrderId = scalarData.razorpayOrderId;
-            if (scalarData.razorpayPaymentId !== undefined) setData.razorpayPaymentId = scalarData.razorpayPaymentId;
-            setData.updatedAt = new Date();
-
-            await db.collection("Payment").updateOne(
-                { _id: toObjectId(String(id)) },
-                { $set: setData }
-            );
-
-            return prisma.payment.findUnique({
-                where: { id }
-            });
-        }
+        return prisma.payment.update({
+            where: { id },
+            data
+        });
     }
 }

@@ -1,5 +1,6 @@
 import { RoomRepository } from "@/repositories/RoomRepository";
 import logger from "@/lib/logger";
+import prisma from "@/lib/prisma";
 import { RoomType } from "@prisma/client";
 import { AuditService } from "@/services/AuditService";
 
@@ -30,60 +31,38 @@ export class RoomService {
     static async createRoom(floorId: string, roomNumber: string, type: RoomType, sharing: number, price: number) {
         try {
             const normalizedRoomNumber = String(roomNumber).trim().toUpperCase();
-            logger.info("Creating room (Standalone-Safe)", { floorId, roomNumber: normalizedRoomNumber, type, sharing, price });
-            
-            const { getStandaloneDb, toObjectId } = await import("@/lib/mongodb-standalone");
-            const db = await getStandaloneDb();
+            logger.info("Creating room", { floorId, roomNumber: normalizedRoomNumber, type, sharing, price });
 
-            // Enforce uniqueness at the application level because we insert natively (not via Prisma).
-            // This also avoids edge cases where the Mongo unique index hasn't been created yet.
-            const existingRoom = await db.collection("Room").findOne({ number: normalizedRoomNumber });
-            if (existingRoom) {
-                const err = new Error("Room number already exists") as Error & { code?: string };
-                // Match Prisma's unique-constraint error code used by the API route.
-                err.code = "P2002";
-                throw err;
-            }
-
-            // 1. Create Room natively to avoid Prisma transaction
-            const roomResult = await db.collection("Room").insertOne({
-                number: normalizedRoomNumber,
-                floorId: toObjectId(floorId),
-                type,
-                sharing,
-                pricePerBed: price,
-                createdAt: new Date(),
-                updatedAt: new Date()
-            });
-
-            const roomId = roomResult.insertedId;
-
-            // 2. Auto-generate Beds natively
-            const bedData = [];
-            for (let i = 0; i < sharing; i++) {
-                const bedLetter = String.fromCharCode(65 + i);
-                bedData.push({
-                    roomId: roomId,
-                    number: `${normalizedRoomNumber}-${bedLetter}`,
-                    isOccupied: false,
-                    createdAt: new Date(),
-                    updatedAt: new Date()
+            return await prisma.$transaction(async (tx) => {
+                const existingRoom = await tx.room.findUnique({
+                    where: { number: normalizedRoomNumber }
                 });
-            }
+                if (existingRoom) {
+                    const err = new Error("Room number already exists") as Error & { code?: string };
+                    err.code = "P2002";
+                    throw err;
+                }
 
-            await db.collection("Bed").insertMany(bedData);
-            
-            // Return the room object (using Prisma to fetch the final state if needed, but here we construct it)
-            return {
-                id: roomId.toString(),
-                number: normalizedRoomNumber,
-                floorId: floorId,
-                type,
-                sharing,
-                pricePerBed: price
-            };
+                const bedsToCreate = Array.from({ length: sharing }, (_, i) => ({
+                    number: `${normalizedRoomNumber}-${String.fromCharCode(65 + i)}`,
+                    isOccupied: false
+                }));
+
+                return await tx.room.create({
+                    data: {
+                        number: normalizedRoomNumber,
+                        floorId,
+                        type,
+                        sharing,
+                        pricePerBed: price,
+                        beds: {
+                            create: bedsToCreate
+                        }
+                    }
+                });
+            });
         } catch (error) {
-            logger.error("Error in RoomService.createRoom (Standalone)", { error });
+            logger.error("Error in RoomService.createRoom", { error });
             throw error;
         }
     }
@@ -92,85 +71,54 @@ export class RoomService {
         try {
             logger.info("Updating room", { id, type, price, sharing });
 
-            const { getStandaloneDb, toObjectId } = await import("@/lib/mongodb-standalone");
-            const db = await getStandaloneDb();
+            return await prisma.$transaction(async (tx) => {
+                const currentRoom = await tx.room.findUnique({
+                    where: { id },
+                    include: { beds: true }
+                });
+                if (!currentRoom) throw new Error("Room not found");
 
-            const roomObjectId = toObjectId(id);
-            const currentRoom = await db.collection("Room").findOne({ _id: roomObjectId });
-            if (!currentRoom) throw new Error("Room not found");
+                const currentSharing = Number(currentRoom.sharing || 0);
+                const normalizedRoomNumber = String(currentRoom.number || "").trim().toUpperCase();
 
-            const currentBeds = await db
-                .collection("Bed")
-                .find({ roomId: roomObjectId })
-                .project({ _id: 1, number: 1, isOccupied: 1 })
-                .toArray();
-
-            const currentSharing = Number(currentRoom.sharing || 0);
-            const normalizedRoomNumber = String(currentRoom.number || "").trim().toUpperCase();
-
-            if (sharing !== currentSharing) {
-                if (sharing > currentSharing) {
-                    // Add beds
-                    const bedsToAdd = sharing - currentSharing;
-                    const bedData = [];
-                    for (let i = 0; i < bedsToAdd; i++) {
-                        const bedChar = String.fromCharCode(64 + currentSharing + 1 + i);
-                        bedData.push({
-                            roomId: roomObjectId,
-                            number: `${normalizedRoomNumber}-${bedChar}`,
+                if (sharing !== currentSharing) {
+                    if (sharing > currentSharing) {
+                        const bedsToAdd = sharing - currentSharing;
+                        const bedData = Array.from({ length: bedsToAdd }, (_, i) => ({
+                            roomId: id,
+                            number: `${normalizedRoomNumber}-${String.fromCharCode(64 + currentSharing + 1 + i)}`,
                             isOccupied: false
-                        });
-                    }
-                    if (bedData.length > 0) {
-                        await db.collection("Bed").insertMany(
-                            bedData.map((b) => ({
-                                ...b,
-                                createdAt: new Date(),
-                                updatedAt: new Date()
-                            }))
-                        );
-                    }
-                } else {
-                    // Remove beds
-                    const bedsToRemoveCount = currentSharing - sharing;
-                    const vacantBeds = currentBeds
-                        .filter((bed) => !bed.isOccupied)
-                        .sort((a, b) => String(b.number).localeCompare(String(a.number)));
+                        }));
+                        if (bedData.length > 0) {
+                            await tx.bed.createMany({ data: bedData });
+                        }
+                    } else {
+                        const bedsToRemoveCount = currentSharing - sharing;
+                        const vacantBeds = currentRoom.beds
+                            .filter((bed) => !bed.isOccupied)
+                            .sort((a, b) => String(b.number).localeCompare(String(a.number)));
 
-                    if (vacantBeds.length < bedsToRemoveCount) {
-                        const occupiedCount = currentBeds.length - vacantBeds.length;
-                        throw new Error(`Cannot reduce sharing. Room has ${occupiedCount} occupied beds.`);
-                    }
+                        if (vacantBeds.length < bedsToRemoveCount) {
+                            const occupiedCount = currentRoom.beds.length - vacantBeds.length;
+                            throw new Error(`Cannot reduce sharing. Room has ${occupiedCount} occupied beds.`);
+                        }
 
-                    const bedsToDelete = vacantBeds.slice(0, bedsToRemoveCount);
-                    const bedIdsToDelete = bedsToDelete.map((b) => b._id);
-                    if (bedIdsToDelete.length > 0) {
-                        await db.collection("Bed").deleteMany({ _id: { $in: bedIdsToDelete } });
+                        const bedIdsToDelete = vacantBeds.slice(0, bedsToRemoveCount).map((b) => b.id);
+                        if (bedIdsToDelete.length > 0) {
+                            await tx.bed.deleteMany({ where: { id: { in: bedIdsToDelete } } });
+                        }
                     }
                 }
-            }
 
-            await db.collection("Room").updateOne(
-                { _id: roomObjectId },
-                {
-                    $set: {
+                return await tx.room.update({
+                    where: { id },
+                    data: {
                         type,
                         pricePerBed: price,
-                        sharing,
-                        updatedAt: new Date()
+                        sharing
                     }
-                }
-            );
-
-            // Return updated snapshot (minimal)
-            return {
-                id,
-                number: normalizedRoomNumber,
-                floorId: currentRoom.floorId?.toString?.() ?? String(currentRoom.floorId),
-                type,
-                sharing,
-                pricePerBed: price
-            };
+                });
+            });
         } catch (error) {
             logger.error("Error in RoomService.updateRoom", { error });
             throw error;
@@ -180,9 +128,7 @@ export class RoomService {
     static async deleteBed(bedId: string, userId: string) {
         try {
             logger.info("Deleting bed", { bedId });
-            
-            const prisma = (await import("@/lib/prisma")).default;
-            
+
             return await prisma.$transaction(async (tx) => {
                 const bed = await tx.bed.findUnique({
                     where: { id: bedId },
@@ -192,10 +138,8 @@ export class RoomService {
                 if (!bed) throw new Error("BED_NOT_FOUND");
                 if (bed.isOccupied) throw new Error("BED_OCCUPIED");
 
-                // 1. Delete Bed
                 await tx.bed.delete({ where: { id: bedId } });
 
-                // 2. Decrement Room Sharing
                 await tx.room.update({
                     where: { id: bed.roomId },
                     data: { sharing: { decrement: 1 } }

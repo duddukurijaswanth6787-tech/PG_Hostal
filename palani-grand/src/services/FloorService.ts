@@ -14,25 +14,10 @@ export class FloorService {
 
     static async createFloor(number: number, name: string) {
         try {
-            logger.info("Creating floor (Standalone-Safe)", { number, name });
-            
-            const { getStandaloneDb } = await import("@/lib/mongodb-standalone");
-            const db = await getStandaloneDb();
-
-            const result = await db.collection("Floor").insertOne({
-                number,
-                name,
-                createdAt: new Date(),
-                updatedAt: new Date()
-            });
-
-            return {
-                id: result.insertedId.toString(),
-                number,
-                name
-            };
+            logger.info("Creating floor", { number, name });
+            return await FloorRepository.create({ number, name });
         } catch (error) {
-            logger.error("Error in FloorService.createFloor (Standalone)", { error });
+            logger.error("Error in FloorService.createFloor", { error });
             throw error;
         }
     }
